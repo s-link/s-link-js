@@ -1,0 +1,134 @@
+# s-link.js
+
+S-LiNK 2.0 の機器を、ブラウザーから Web MIDI で読み書きするためのライブラリです。
+特定の機種に依存しません。機器が宣言した「チャンネル」（機能と割り当て先の組）を読み書きします。
+
+| 項目 | 内容 |
+|---|---|
+| 版 | 0.1.0（未公開） |
+| 対象の仕様 | S-LiNK 2.0 規格書・機能表 版 0.4（`version_minor` 2、`function_table_revision` 1） |
+| 実行時の依存 | なし |
+| 状態 | シミュレーター相手の試験は通過。実機とブラウザーでの確認はまだ |
+
+設計の考え方と内部の構成は [DESIGN.md](DESIGN.md) にあります。
+
+## 使い方
+
+```js
+import { SLink } from 's-link';
+
+const slink = await SLink.open();          // Web MIDI（SysEx の許可）を取得
+const [device] = await slink.discover();   // すべての MIDI ポートへ HELLO を送って探す
+
+// 読む
+const temp = device.channel('TEMP');
+console.log(await temp.read(), temp.unit); // 23.5 'degC'
+
+// 変化の通知を受ける（boolean の入力チャンネル）
+const sub = await device.channel('BUTTON').subscribe((change) => {
+  console.log(change.value, change.elapsedUs);
+});
+
+// 書く。出力は、ライブラリが定期的にリクエストを送って維持する
+const servo = device.channel('SERVO');
+await servo.write(90);
+await servo.release();                     // 駆動を止める
+
+await device.close();
+```
+
+- `discover()` は、応答しない MIDI 機器がつながっていると最長 3 秒かかります。見つかった機器は `deviceconnected` イベントで先に届きます
+- あとから挿した機器は自動で探します。抜くと `disconnect` イベントが出ます
+- 同じ機能が複数の割り当て先にある場合は、`device.channel('TEMP', 2)` のように `port` を指定します
+
+### 値の形
+
+| 値の種別 | `read()` が返す値 / `write()` に渡す値 |
+|---|---|
+| 物理量（欄が 1 つ） | 単位つきの数値。`TEMP` → `23.5` |
+| 物理量（欄が複数） | オブジェクト。`ACCEL` → `{ x, y, z }` |
+| A/D 値 | 整数。`channel.toMillivolts(count)` で電圧に直せる |
+| 2 値 | `true` / `false` |
+| 色 | `RGB` ← `{ index, r, g, b }`（各成分 0〜127） |
+| 機能表にない番号 | `Uint8Array`（7 bit のデータバイト列） |
+
+### 同期的に最新値が欲しいとき
+
+```js
+const watcher = device.channel('TEMP').watch({ intervalMs: 100 });
+watcher.latest;   // 直近の値（まだ読めていなければ undefined）
+watcher.stop();
+```
+
+### 例外
+
+| クラス | 起きる場面 |
+|---|---|
+| `SLinkError` | デバイスが `ERROR` を返した。`code` に `'BAD_REQUEST'` `'ROLE_CONFLICT'` などが入る |
+| `SLinkTimeoutError` | 期限までに応答がなかった |
+| `SLinkDisconnectedError` | 接続が切れた、または閉じた |
+| `SLinkUsageError` | 送る前に分かる誤り（入力チャンネルへの書き込みなど） |
+
+### 知っておくこと
+
+- **範囲外の値は丸めません。** `SERVO` に 200 度を書くと、デバイスの `BAD_REQUEST` が例外になります
+- **出力中の割り当て先は読めません。** `ROLE_CONFLICT` の例外になります。`release()` してから読みます
+- **再起動後、出力は自動では再開しません。** `reset` イベントの `detail.lostOutputs` を見て、利用者が書き直します。通知登録は自動で登録し直します
+- **非表示のタブ** では、ブラウザーがタイマーを間引いて維持送信が遅れることがあります。2 秒を超えたら `outputslost` イベントを出します
+- **1 台の機器を使うホストは 1 つ** です。同じ機器を複数のタブから同時に使うと、応答を取り違えます
+
+### 非公式の機能番号
+
+`0x3E00`–`0x3EFF` の機能は、機種ごとの定義を登録すると換算されます。
+
+```js
+SLink.defineModel('com.example.board', {
+  functions: [{
+    id: 0x3E00, name: 'IR_CODE', access: 'read', kind: 'quantity', unit: '1',
+    fields: [{ name: 'value', type: 'U28', scaled: false }],
+  }],
+});
+```
+
+## シミュレーター
+
+実機なしで試験するためのデバイスシミュレーターを同梱しています。
+
+```js
+import { SLink } from 's-link';
+import { createSimulator, createFakeClock } from 's-link/simulator';
+
+const clock = createFakeClock();            // 時間を手で進められる時計（省くと実時間）
+const sim = createSimulator({ clock });
+const board = sim.addDevice({
+  channels: [
+    { function: 'TEMP', port: 2, value: 23.5 },
+    { function: 'SERVO', port: 4, exponent: -1 },
+  ],
+});
+const slink = await SLink.open({ ports: sim.ports, clock });
+
+board.setValue('TEMP', 2, 30);              // センサーの値を変える
+board.getValue('SERVO', 4);                 // 書き込まれた値を見る
+board.reset();                              // 再起動させる
+```
+
+応答の欠落、通知の欠落、応答の分割、抜き差し、拡張モジュールの着脱も再現できます。使い方の例は `test/` にあります。
+
+## 開発
+
+```bash
+npm install
+npm test                 # 試験（Node の標準の試験機能）
+npm run typecheck        # 型の検査
+npm run build            # dist/ に 1 ファイル版と型定義を出力
+```
+
+機能表が改訂されたら、仕様リポジトリのマークダウンからデータを作り直します。
+
+```bash
+npm run build:table -- ../s-link-2.0/s-link-spec/S-LiNK2.0/S-LiNK2.0-機能表.md
+```
+
+確認用のページは `examples/index.html` です。モジュールを読み込むので、ファイルを直接開かず、
+このフォルダーを HTTP で配信して開きます（例: `python3 -m http.server` のあと `http://localhost:8000/examples/`）。

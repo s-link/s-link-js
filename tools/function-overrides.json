@@ -1,0 +1,13 @@
+{
+  "comment": "機能表のマークダウンから機械的に読めない情報。欄が複数ある quantity の機能は、指数を適用しない欄（unscaled）を必ずここに書く（規格書 6.2）。",
+  "multiField": {
+    "MAG": { "unscaled": [] },
+    "GATE_TIME": { "unscaled": ["count"] },
+    "ACCEL": { "unscaled": [] },
+    "GYRO": { "unscaled": [] },
+    "ANG_ACCEL": { "unscaled": [] },
+    "POSITION": { "unscaled": [] },
+    "GEO_POSITION": { "unscaled": [] },
+    "STEPPER": { "unscaled": ["speed"] }
+  }
+}

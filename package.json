@@ -1,0 +1,30 @@
+{
+  "name": "s-link",
+  "version": "0.1.0",
+  "description": "Host library for S-LiNK 2.0 devices over Web MIDI",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./simulator": "./src/simulator/index.js"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "typecheck": "tsc -p . --noEmit",
+    "build": "rollup -c && tsc -p .",
+    "build:table": "node tools/build-function-table.mjs",
+    "check": "npm run typecheck && npm test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.43",
+    "rollup": "^4.69.3",
+    "typescript": "^5.9.3"
+  }
+}

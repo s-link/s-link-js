@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>s-link.js 確認用ページ</title>
+<style>
+  :root { color-scheme: light dark; --line: #8884; --accent: #0a6cbd; }
+  body { font: 15px/1.6 system-ui, sans-serif; margin: 0 auto; max-width: 980px; padding: 20px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 24px 0 8px; }
+  p.lead { margin: 0 0 16px; opacity: .75; }
+  button { font: inherit; padding: 4px 12px; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: inherit; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .4; cursor: default; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .device { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin: 12px 0; }
+  .device header { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; margin-bottom: 8px; }
+  .device header strong { font-size: 16px; }
+  .meta { opacity: .7; font-size: 13px; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: left; padding: 5px 10px 5px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { font-weight: 600; opacity: .7; font-size: 12px; }
+  td.value { font-variant-numeric: tabular-nums; min-width: 9em; white-space: normal; }
+  td.error { color: #c0392b; }
+  input[type=number] { font: inherit; width: 6em; padding: 2px 6px; }
+  #log { font: 12px/1.5 ui-monospace, monospace; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; height: 160px; overflow: auto; white-space: pre-wrap; }
+  #sim { display: none; border: 1px dashed var(--line); border-radius: 10px; padding: 10px 16px; margin: 12px 0; }
+</style>
+</head>
+<body>
+<h1>s-link.js 確認用ページ</h1>
+<p class="lead">S-LiNK 2.0 の機器、またはページ内のシミュレーターに接続して、チャンネルを読み書きします。</p>
+
+<div class="bar">
+  <button id="connect-midi" class="primary">MIDI 機器に接続</button>
+  <button id="connect-sim">シミュレーターに接続</button>
+  <span id="status" class="meta"></span>
+</div>
+
+<div id="sim">
+  <strong>シミュレーターの操作</strong>
+  <div class="bar" style="margin-top:6px">
+    <button id="sim-button">ボタンを押す / 離す</button>
+    <button id="sim-probe">外付け温度プローブを挿す / 抜く</button>
+    <button id="sim-reset">デバイスを再起動</button>
+    <button id="sim-usb">USB を抜く / 挿す</button>
+  </div>
+</div>
+
+<div id="devices"></div>
+
+<h2>記録</h2>
+<div id="log"></div>
+
+<script type="module">
+import { SLink } from '../src/index.js';
+import { createSimulator } from '../src/simulator/index.js';
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...children) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+};
+const log = (text) => {
+  const time = new Date().toLocaleTimeString('ja-JP', { hour12: false });
+  $('log').append(`${time}  ${text}\n`);
+  $('log').scrollTop = $('log').scrollHeight;
+};
+const show = (value) => {
+  if (value instanceof Uint8Array) return Array.from(value, (b) => b.toString(16).padStart(2, '0')).join(' ');
+  if (value !== null && typeof value === 'object') {
+    return Object.entries(value).map(([k, v]) => `${k} ${v}`).join(' / ');
+  }
+  if (typeof value === 'boolean') return value ? '1（オン）' : '0（オフ）';
+  return String(value);
+};
+const STATUS = { unknown: '不明', available: '利用可', absent: '未接続', disabled: '無効' };
+const PLACEMENT = { builtin: '内蔵', external: '外付け', unknown: '—' };
+
+/** @type {Map<object, {root: HTMLElement, watchers: any[]}>} */
+const views = new Map();
+
+function renderDevice(device) {
+  const old = views.get(device);
+  if (old) old.watchers.forEach((w) => w.stop());
+  const watchers = [];
+  const rows = device.channels.map((channel) => {
+    const value = el('td', { className: 'value', textContent: '…' });
+    const control = el('td');
+    if (channel.access === 'read') {
+      const watcher = channel.watch({ intervalMs: 500 });
+      watchers.push(watcher);
+      watcher.addEventListener('value', (e) => {
+        value.className = 'value';
+        value.textContent = `${show(e.detail.value)}${channel.unit ? ` ${channel.unit}` : ''}`;
+      });
+      watcher.addEventListener('error', (e) => {
+        value.className = 'value error';
+        value.textContent = e.detail.error.code ?? e.detail.error.message;
+      });
+      watcher.addEventListener('end', () => {
+        if (!value.classList.contains('error')) value.textContent = '（停止）';
+      });
+    } else {
+      value.textContent = '';
+      const write = async (v) => {
+        try {
+          await channel.write(v);
+          value.className = 'value';
+          value.textContent = `← ${show(v)}`;
+        } catch (e) {
+          value.className = 'value error';
+          value.textContent = e.code ?? e.message;
+        }
+      };
+      if (channel.kind === 'boolean') {
+        control.append(
+          el('button', { textContent: 'オン', onclick: () => write(true) }), ' ',
+          el('button', { textContent: 'オフ', onclick: () => write(false) }), ' ',
+        );
+      } else if (channel.kind === 'quantity' && channel._def?.fields.length === 1) {
+        const input = el('input', { type: 'number', value: '0', step: 'any' });
+        control.append(input, ' ', el('button', { textContent: '書き込む', onclick: () => write(Number(input.value)) }), ' ');
+      } else if (channel.name === 'RGB') {
+        control.append(
+          el('button', { textContent: '赤', onclick: () => write({ index: 0, r: 127, g: 0, b: 0 }) }), ' ',
+          el('button', { textContent: '消灯', onclick: () => write({ index: 0, r: 0, g: 0, b: 0 }) }), ' ',
+        );
+      }
+      control.append(el('button', {
+        textContent: '解放',
+        onclick: () => channel.release().then(() => { value.textContent = '（解放）'; }, (e) => log(`解放に失敗: ${e.message}`)),
+      }));
+    }
+    return el('tr', {},
+      el('td', { textContent: channel.displayName?.ja ?? `0x${channel.functionId.toString(16)}` }),
+      el('td', { textContent: channel.name ?? '（定義なし）' }),
+      el('td', { textContent: channel.portName ? `${channel.portName}（${channel.port}）` : String(channel.port) }),
+      el('td', { textContent: PLACEMENT[channel.placement] }),
+      el('td', { textContent: channel.status ? STATUS[channel.status] : '—' }),
+      value, control);
+  });
+  const root = el('section', { className: 'device' },
+    el('header', {},
+      el('strong', { textContent: device.modelId ?? device.outputName }),
+      el('span', { className: 'meta', textContent: `個体 ${device.deviceId ?? '—'}` }),
+      el('span', { className: 'meta', textContent: `ファームウェア ${device.firmwareVersion ?? '—'}` }),
+      el('span', { className: 'meta', textContent: `version_minor ${device.versionMinor}` }),
+      el('button', { textContent: '切断', onclick: () => device.close() }),
+    ),
+    el('div', { className: 'scroll' },
+      el('table', {},
+        el('thead', {}, el('tr', {}, ...['機能', '識別子', '割り当て先', '区分', '利用状況', '値', '操作'].map((t) => el('th', { textContent: t })))),
+        el('tbody', {}, ...rows))),
+  );
+  if (old) old.root.replaceWith(root);
+  else $('devices').append(root);
+  views.set(device, { root, watchers });
+}
+
+function attach(slink) {
+  slink.addEventListener('deviceconnected', (e) => {
+    const { device } = e.detail;
+    log(`接続: ${device.modelId ?? device.outputName}（チャンネル ${device.channels.length} 件）`);
+    renderDevice(device);
+    device.addEventListener('channelschange', (ev) => {
+      log(`一覧が変わりました（追加 ${ev.detail.added.length} / 削除 ${ev.detail.removed.length}）`);
+      renderDevice(device);
+    });
+    device.addEventListener('statuschange', (ev) => {
+      log(`利用状況が変わりました: ${ev.detail.channels.map((c) => `${c.name} ${STATUS[c.status]}`).join('、')}`);
+      renderDevice(device);
+    });
+    device.addEventListener('reset', (ev) => {
+      log(`デバイスが再起動しました（解放された出力: ${ev.detail.lostOutputs.join(', ') || 'なし'}）`);
+      renderDevice(device);
+    });
+    device.addEventListener('outputslost', (ev) => log(`維持送信が間に合わず、出力が解放されました: ${ev.detail.ports.join(', ')}`));
+    device.addEventListener('disconnect', (ev) => {
+      log(`切断: ${ev.detail.reason}`);
+      const view = views.get(device);
+      if (view) {
+        view.watchers.forEach((w) => w.stop());
+        view.root.remove();
+        views.delete(device);
+      }
+    });
+  });
+}
+
+async function discover(slink, label) {
+  $('status').textContent = '探しています…';
+  const found = await slink.discover();
+  for (const r of slink.lastReport) log(`接続しなかったポート: ${r.output}（${r.reason}）`);
+  $('status').textContent = `${label}: ${slink.devices.length} 台`;
+  if (found.length === 0) log('S-LiNK 2.0 の機器は見つかりませんでした');
+}
+
+let midiStarted = false;
+async function startMidi() {
+  if (midiStarted) return;
+  midiStarted = true;
+  $('connect-midi').disabled = true;
+  try {
+    const slink = await SLink.open();
+    attach(slink);
+    // これ以降、機器の抜き差しはライブラリが自動で検出する
+    const count = () => { $('status').textContent = `MIDI: ${slink.devices.length} 台（抜き差しを監視中）`; };
+    slink.addEventListener('deviceconnected', count);
+    slink.addEventListener('devicedisconnected', count);
+    await discover(slink, 'MIDI');
+    count();
+  } catch (e) {
+    midiStarted = false;
+    $('connect-midi').disabled = false;
+    log(`MIDI を使えません: ${e.message}`);
+  }
+}
+$('connect-midi').onclick = startMidi;
+
+// MIDI（SysEx）の使用がすでに許可されていれば、ボタンを押さなくても始める
+navigator.permissions?.query(/** @type {any} */ ({ name: 'midi', sysex: true }))
+  .then((status) => { if (status.state === 'granted') startMidi(); })
+  .catch(() => {});
+
+$('connect-sim').onclick = async () => {
+  $('connect-sim').disabled = true;
+  const sim = createSimulator();
+  const device = sim.addDevice({
+    name: 'S-LiNK Simulator',
+    modelId: 'org.example.simulator',
+    deviceId: 'SIM-0001',
+    firmwareVersion: '0.1.0',
+    portNames: { 0: 'ボタン', 1: '本体', 2: 'A1', 4: 'サーボ', 5: 'LED', 6: 'モーター' },
+    channels: [
+      { function: 'BUTTON', port: 0, value: false, placement: 'builtin' },
+      { function: 'TEMP', port: 1, value: 23.5, placement: 'builtin' },
+      { function: 'ILLUM', port: 1, value: 480, placement: 'builtin' },
+      { function: 'TEMP', port: 2, value: 18.2, placement: 'external', status: 'absent' },
+      { function: 'ACCEL', port: 1, exponent: -4, value: { x: 0, y: 0, z: 9.8 }, placement: 'builtin' },
+      { function: 'SERVO', port: 4, exponent: -1 },
+      { function: 'RELAY', port: 5 },
+      { function: 'MOTOR', port: 6 },
+    ],
+  });
+  let pressed = false;
+  let probe = false;
+  $('sim-button').onclick = () => device.setValue('BUTTON', 0, (pressed = !pressed));
+  $('sim-probe').onclick = () => {
+    probe = !probe;
+    device.setStatus('TEMP', 2, probe ? 'available' : 'absent');
+    device.setStatus('TEMP', 1, probe ? 'disabled' : 'available');
+  };
+  $('sim-reset').onclick = () => device.reset();
+  let plugged = true;
+  $('sim-usb').onclick = () => {
+    plugged = !plugged;
+    if (plugged) sim.plug(device);
+    else sim.unplug(device);
+  };
+  setInterval(() => {
+    const t = Date.now() / 1000;
+    device.setValue('TEMP', 1, Math.round((23.5 + Math.sin(t / 5)) * 100) / 100);
+    device.setValue('ILLUM', 1, Math.round(480 + 60 * Math.sin(t / 3)));
+  }, 500);
+  $('sim').style.display = 'block';
+  const slink = await SLink.open({ ports: sim.ports });
+  attach(slink);
+  await discover(slink, 'シミュレーター');
+};
+</script>
+</body>
+</html>
