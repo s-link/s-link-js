@@ -339,7 +339,7 @@ class SLinkProtocolError extends Error {
 }
 
 // このファイルは tools/build-function-table.mjs が生成する。手で編集しない。
-// 元の文書: S-LiNK 2.0 機能表 版 0.4
+// 元の文書: S-LiNK 2.0 機能表 版 0.5
 
 /**
  * @typedef {object} FieldDef
@@ -584,7 +584,7 @@ const systemClock = {
   clearTimeout: (id) => clearTimeout(id),
 };
 
-// デバイスシミュレーター。規格書 版 0.4 のデバイス側の動作を再現する。
+// デバイスシミュレーター。規格書 版 0.5 のデバイス側の動作を再現する。
 // 実機なしで、ライブラリやその上のアプリケーションを試験するためのもの。
 
 

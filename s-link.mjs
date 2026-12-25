@@ -753,7 +753,7 @@ function createWebMidiPorts(midiAccess) {
 }
 
 // このファイルは tools/build-function-table.mjs が生成する。手で編集しない。
-// 元の文書: S-LiNK 2.0 機能表 版 0.4
+// 元の文書: S-LiNK 2.0 機能表 版 0.5
 
 /**
  * @typedef {object} FieldDef
@@ -776,7 +776,7 @@ function createWebMidiPorts(midiAccess) {
 
 /** @type {{specVersion: string, revision: number, functions: FunctionDef[]}} */
 const FUNCTION_TABLE = {
-  specVersion: "0.4",
+  specVersion: "0.5",
   revision: 1,
   functions: [
     { id: 0x0100, name: "DIGITAL_IN", ja: "デジタル入力", en: "Digital input", access: "read", kind: "boolean", unit: null, fields: [{ name: "value", type: "U7", scaled: false }] },
@@ -2761,7 +2761,7 @@ class Device extends EventTarget {
 // 機器の探索と管理（規格書 5.4、附属書 A・B）。
 
 
-/** このライブラリが対応する最小の `version_minor`（規格書 版 0.4）。 */
+/** このライブラリが対応する最小の `version_minor`（規格書 版 0.4 以降）。 */
 const MIN_VERSION_MINOR = 2;
 
 /**
