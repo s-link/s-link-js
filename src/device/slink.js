@@ -23,6 +23,8 @@ export const MIN_VERSION_MINOR = 2;
  * @property {(port: {id: string, name: string, type: 'input'|'output'}) => boolean} [filter]
  *   探索の対象にするポートを絞る。省くとすべてのポートが対象
  * @property {boolean} [autoDiscover] ポートが増えたときに自動で探索するか（既定 true。最初の `discover()` の後から働く）
+ * @property {number[]} [rediscoverDelaysMs] 応答しなかったポートと、抜かれていないのに接続が切れたポートを
+ *   探し直すまでの待ち時間（既定 [3000, 6000, 12000]。ポートごとに、この回数だけ探し直す。空の配列で探し直さない）
  * @property {number} [helloTimeoutMs] `HELLO` の応答を待つ時間（既定 1000）
  * @property {number} [helloRetries] `HELLO` の再送回数（既定 2）
  * @property {number} [responseMarginMs] 応答期限に足す余裕（既定 150）
@@ -34,6 +36,7 @@ export const MIN_VERSION_MINOR = 2;
 
 const DEFAULTS = {
   autoDiscover: true,
+  rediscoverDelaysMs: [3000, 6000, 12000],
   helloTimeoutMs: 1000,
   helloRetries: 2,
   responseMarginMs: 150,
@@ -95,6 +98,10 @@ export class SLink extends EventTarget {
     this._probedInputs = new Set();
     /** @type {Set<string>} */
     this._probedOutputs = new Set();
+    /** @type {Map<string, number>} 出力ポートの id → 探し直した回数 */
+    this._rediscoverCounts = new Map();
+    /** @type {any} 探し直しのタイマー。無ければ null */
+    this._rediscoverTimer = null;
     /**
      * 直近の探索で接続しなかったポートとその理由。
      * `reason`: `'no-response'` / `'ambiguous'` / `'incompatible-version'` / `'send-failed'` / `'init-failed'`
@@ -172,6 +179,8 @@ export class SLink extends EventTarget {
     const pairedInputs = new Set();
     /** @type {Promise<void>[]} */
     const initializing = [];
+    /** @type {string[]} あとで探し直す出力ポートの id */
+    const retry = [];
 
     for (let round = 0; round <= helloRetries && unresolved.size > 0 && inputs.length > 0; round++) {
       for (const output of [...unresolved]) {
@@ -182,6 +191,7 @@ export class SLink extends EventTarget {
           output.send(buildFrame(CMD.HELLO, encodeInt('U14', tid)));
         } catch (error) {
           unresolved.delete(output);
+          retry.push(output.id);
           report.push({ output: output.name, reason: 'send-failed', error });
         }
       }
@@ -222,12 +232,14 @@ export class SLink extends EventTarget {
           output.close().catch(() => {});
           continue;
         }
-        initializing.push(this._attach(input, output, hello, report, found));
+        initializing.push(this._attach(input, output, hello, report, found, retry));
       }
     }
 
     for (const tid of tidToOutput.keys()) this._discoveryIds.expire(tid);
     for (const output of unresolved) {
+      // `HELLO` を送って応答がなかったポートは、起動が遅いだけかもしれない
+      if (inputs.length > 0) retry.push(output.id);
       report.push({ output: output.name, reason: 'no-response' });
       output.close().catch(() => {});
     }
@@ -237,6 +249,8 @@ export class SLink extends EventTarget {
       input.close().catch(() => {});
     }
     await Promise.all(initializing);
+    for (const device of found) this._rediscoverCounts.delete(device._output.id);
+    this._scheduleRediscovery(retry);
     this.dispatchEvent(new SLinkEvent('discovery', { found: [...found], report: [...report] }));
     return found;
   }
@@ -247,8 +261,9 @@ export class SLink extends EventTarget {
    * @param {import('../codec/messages.js').Message} hello
    * @param {typeof this.lastReport} report
    * @param {Device[]} found
+   * @param {string[]} retry
    */
-  async _attach(input, output, hello, report, found) {
+  async _attach(input, output, hello, report, found, retry) {
     const device = new Device({
       input,
       output,
@@ -259,12 +274,13 @@ export class SLink extends EventTarget {
       clock: this._clock,
       ticker: this._ticker,
       options: this._options,
-      onClosed: (d) => this._forget(d),
+      onClosed: (d, reason) => this._forget(d, reason),
     });
     try {
       await device._initialize();
     } catch (error) {
       device._disconnect('init-failed');
+      retry.push(output.id);
       report.push({ output: output.name, input: input.name, reason: 'init-failed', error });
       return;
     }
@@ -277,11 +293,42 @@ export class SLink extends EventTarget {
     this.dispatchEvent(new SLinkEvent('deviceconnected', { device }));
   }
 
-  /** @param {Device} device */
-  _forget(device) {
+  /**
+   * 応答しなかったポートを、しばらく待ってから探し直す。回数はポートごとに
+   * `rediscoverDelaysMs` の長さまで。S-LiNK でない MIDI 機器に送り続けないための上限。
+   * @param {string[]} outputIds
+   */
+  _scheduleRediscovery(outputIds) {
+    if (this._closed || !this._autoArmed || !this._options.autoDiscover) return;
+    if (this._rediscoverTimer !== null) return;
+    const delays = this._options.rediscoverDelaysMs;
+    let delay = Infinity;
+    for (const id of new Set(outputIds)) {
+      const count = this._rediscoverCounts.get(id) ?? 0;
+      if (count >= delays.length) continue;
+      delay = Math.min(delay, delays[count]);
+      this._rediscoverCounts.set(id, count + 1);
+    }
+    if (delay === Infinity) return;
+    this._rediscoverTimer = this._clock.setTimeout(() => {
+      this._rediscoverTimer = null;
+      if (!this._closed) this.discover().catch(() => {});
+    }, delay);
+  }
+
+  /**
+   * @param {Device} device
+   * @param {string} reason
+   */
+  _forget(device, reason) {
     const i = this._devices.indexOf(device);
     if (i < 0) return;
     this._devices.splice(i, 1);
+    if (reason !== 'unplugged' && reason !== 'closed') {
+      // ポートは残っている。機器が戻ってくるかもしれないので、探し直す
+      this._rediscoverCounts.delete(device._output.id);
+      this._scheduleRediscovery([device._output.id]);
+    }
     this.dispatchEvent(new SLinkEvent('devicedisconnected', { device }));
   }
 
@@ -296,6 +343,7 @@ export class SLink extends EventTarget {
     }
     for (const id of [...this._probedInputs]) if (!inputs.has(id)) this._probedInputs.delete(id);
     for (const id of [...this._probedOutputs]) if (!outputs.has(id)) this._probedOutputs.delete(id);
+    for (const id of [...this._rediscoverCounts.keys()]) if (!outputs.has(id)) this._rediscoverCounts.delete(id);
     const fresh =
       [...inputs].some((id) => !this._probedInputs.has(id)) ||
       [...outputs].some((id) => !this._probedOutputs.has(id));
@@ -309,6 +357,8 @@ export class SLink extends EventTarget {
     if (this._closed) return;
     this._closed = true;
     this._ports.onchange = null;
+    if (this._rediscoverTimer !== null) this._clock.clearTimeout(this._rediscoverTimer);
+    this._rediscoverTimer = null;
     await this._discovering;
     await Promise.allSettled(this._devices.map((d) => d.close()));
   }

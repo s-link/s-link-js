@@ -27,7 +27,7 @@ export function buildFrame(command, payload) {
   out[6] = payload.length;
   for (let i = 0; i < payload.length; i++) {
     const b = payload[i];
-    if (b < 0 || b > 0x7f) throw new RangeError(`payload byte out of range at ${i}`);
+    if (!Number.isInteger(b) || b < 0 || b > 0x7f) throw new RangeError(`payload byte out of range at ${i}`);
     out[7 + i] = b;
   }
   out[out.length - 1] = SYSEX_END;

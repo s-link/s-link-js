@@ -1,6 +1,7 @@
 // 1 台のデバイス。チャンネル一覧、維持送信、再起動からの復帰を受け持つ。
 
-import { CMD } from '../codec/messages.js';
+import { CMD, NO_PORT } from '../codec/messages.js';
+import { encodeInt } from '../codec/integers.js';
 import { decodeStatuses } from '../codec/messages.js';
 import { Connection } from '../connection/connection.js';
 import { loadCapabilities } from '../connection/capability.js';
@@ -46,7 +47,7 @@ export class Device extends EventTarget {
    * @param {import('../connection/clock.js').Clock} init.clock
    * @param {import('../connection/clock.js').Ticker} init.ticker
    * @param {DeviceOptions} init.options
-   * @param {(device: Device) => void} init.onClosed
+   * @param {(device: Device, reason: string) => void} init.onClosed
    */
   constructor({ input, output, hello, clock, ticker, options, onClosed }) {
     super();
@@ -186,6 +187,9 @@ export class Device extends EventTarget {
    * @param {number} port
    */
   async release(port) {
+    if (!Number.isInteger(port) || port < 0 || port >= NO_PORT) {
+      throw new SLinkUsageError(`port must be an integer from 0 to ${NO_PORT - 1}: ${port}`);
+    }
     await this._request(CMD.PORT_RELEASE, [port], { port });
     this._portReleased(port);
   }
@@ -358,6 +362,7 @@ export class Device extends EventTarget {
     while (this._recovery) await this._recovery.catch(() => {});
     if (this.state === 'closed') throw new SLinkDisconnectedError('closed');
     try {
+      await this._detectReset();
       await this._reloadChannels();
     } catch (e) {
       if (e instanceof SLinkError && e.code === 'DEVICE_RESET') {
@@ -366,6 +371,29 @@ export class Device extends EventTarget {
         return;
       }
       throw e;
+    }
+  }
+
+  /**
+   * 再起動していれば `DEVICE_RESET` の例外にする。
+   * 一覧の取り直しは `CAPABILITY`（index 0）から始まり、デバイスはこれに正常に応答した時点で
+   * `DEVICE_RESET` を返さなくなる（規格書 5.14.2）。その前に、再起動を検出できるリクエストを送る。
+   */
+  async _detectReset() {
+    const internal = { internal: true };
+    if (this._statusSupported) {
+      await this._request(CMD.CHANNEL_STATUS, [], {}, internal);
+      return;
+    }
+    // `CHANNEL_STATUS` のない機器では、出力中でない入力チャンネルを 1 つ読む
+    const channel = this._channels.find((c) => c.access === 'read' && !c.removed && !this._held.has(c.port));
+    if (!channel) return;
+    try {
+      const { functionId, port } = channel;
+      await this._request(CMD.READ, [...encodeInt('U14', functionId), port], { functionId, port }, internal);
+    } catch (e) {
+      // 読めない理由がほかにあっても、取り直しは続ける
+      if (!(e instanceof SLinkError) || e.code === 'DEVICE_RESET') throw e;
     }
   }
 
@@ -518,7 +546,7 @@ export class Device extends EventTarget {
     for (const watcher of [...this._watchers]) watcher._stop(error);
     this._held.clear();
     this._subs.clear();
-    this._onClosed(this);
+    this._onClosed(this, reason);
     this._input.close().catch(() => {});
     this._output.close().catch(() => {});
     this.dispatchEvent(new SLinkEvent('disconnect', { reason }));

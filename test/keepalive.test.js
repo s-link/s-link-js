@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { connect, record } from './helpers.js';
+import { connect, record, settle } from './helpers.js';
 
 const CHANNELS = [
   { function: 'SERVO', port: 4, exponent: -1 },
@@ -111,5 +111,34 @@ test('維持中に応答がなくなったら、切断として扱う', async ()
   await clock.advance(4000);
   assert.deepEqual(disconnects, [{ reason: 'timeout' }]);
   assert.equal(device.state, 'closed');
+  assert.deepEqual(slink.devices, []);
+});
+
+test('応答がなくて切断した機器が戻ったら、探し直して接続する', async () => {
+  const { device, simDevice, slink, clock } = await connect({ deviceId: 'BACK', channels: CHANNELS });
+  const connected = record(slink, 'deviceconnected');
+  await device.channel('SERVO').write(90);
+  simDevice.silent = true;
+  await clock.advance(4000);
+  assert.equal(device.state, 'closed');
+  assert.deepEqual(slink.devices, []);
+  simDevice.silent = false;
+  await clock.advance(5000);
+  assert.equal(connected.length, 1);
+  const again = slink.devices[0];
+  assert.notEqual(again, device);
+  assert.equal(again.deviceId, 'BACK');
+  // 新しい接続として扱う。前の出力は引き継がない
+  assert.deepEqual(again.heldPorts, []);
+  assert.equal(simDevice.writesTo('SERVO', 4).length, 1);
+  await slink.close();
+});
+
+test('自分で閉じた機器は、探し直さない', async () => {
+  const { device, slink, clock } = await connect({ channels: CHANNELS });
+  const discoveries = record(slink, 'discovery');
+  await settle(clock, device.close());
+  await clock.advance(60000);
+  assert.equal(discoveries.length, 0);
   assert.deepEqual(slink.devices, []);
 });

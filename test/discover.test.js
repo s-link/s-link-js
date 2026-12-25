@@ -130,3 +130,36 @@ test('SLink.close() はすべての機器を閉じる', async () => {
   assert.equal(device.state, 'closed');
   await assert.rejects(slink.discover(), /closed/);
 });
+
+test('挿した直後に応答しなかった機器を、あとで探し直して見つける', async () => {
+  const { clock, slink, made } = await setup((sim) => sim.addDevice({ deviceId: 'SLOW', channels: TEMP(7) }));
+  const discoveries = record(slink, 'discovery');
+  made.silent = true;
+  // 最初の探索（3 秒）のあいだは応答しない。そのあとで起動が終わる
+  clock.setTimeout(() => { made.silent = false; }, 4000);
+  assert.deepEqual(await settle(clock, slink.discover()), []);
+  assert.deepEqual(slink.lastReport, [{ output: 'S-LiNK Simulator', reason: 'no-response' }]);
+  await clock.advance(5000);
+  assert.deepEqual(slink.devices.map((d) => d.deviceId), ['SLOW']);
+  assert.equal(discoveries.length, 2);
+  await slink.close();
+});
+
+test('応答しないポートを探し直すのは決まった回数まで', async () => {
+  const { clock, slink } = await setup((sim) => sim.addSilentPorts('Synth'));
+  const discoveries = record(slink, 'discovery');
+  await settle(clock, slink.discover());
+  await clock.advance(120000);
+  // 最初の 1 回と、3 秒後・6 秒後・12 秒後の探し直し
+  assert.equal(discoveries.length, 4);
+  await slink.close();
+});
+
+test('rediscoverDelaysMs を空にすると探し直さない', async () => {
+  const { clock, slink } = await setup((sim) => sim.addSilentPorts('Synth'), { rediscoverDelaysMs: [] });
+  const discoveries = record(slink, 'discovery');
+  await settle(clock, slink.discover());
+  await clock.advance(60000);
+  assert.equal(discoveries.length, 1);
+  await slink.close();
+});

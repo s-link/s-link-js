@@ -5,10 +5,10 @@ S-LiNK 2.0 の機器を、ブラウザーから Web MIDI で読み書きする�
 
 | 項目 | 内容 |
 |---|---|
-| 版 | 0.1.0（未公開） |
+| 版 | 0.1.0（npm には未公開） |
 | 対象の仕様 | S-LiNK 2.0 規格書・機能表 版 0.4（`version_minor` 2、`function_table_revision` 1） |
 | 実行時の依存 | なし |
-| 状態 | シミュレーター相手の試験は通過。実機とブラウザーでの確認はまだ |
+| 状態 | シミュレーター相手の試験は通過。Chrome と実機（micro:bit）で、接続・読み取り・USB の抜き差しを確認済み。非表示のタブでの維持送信、複数台の同時接続、Chromebook・iPad は未確認 |
 
 設計の考え方と内部の構成は [DESIGN.md](DESIGN.md) にあります。
 
@@ -38,7 +38,8 @@ await device.close();
 ```
 
 - `discover()` は、応答しない MIDI 機器がつながっていると最長 3 秒かかります。見つかった機器は `deviceconnected` イベントで先に届きます
-- あとから挿した機器は自動で探します。抜くと `disconnect` イベントが出ます
+- あとから挿した機器は自動で探します（最初の `discover()` のあとから働きます）。抜くと `disconnect` イベントが出ます
+- 応答しなかったポートと、抜かれていないのに接続が切れた機器（`disconnect` の理由が `timeout` など）は、3 秒後・6 秒後・12 秒後に探し直します。それでも見つからなければ、挿し直すか `discover()` を呼び直します。待ち時間と回数は `SLink.open({ rediscoverDelaysMs: [...] })` で変えられます（空の配列で探し直さない）
 - 探索が終わるたびに `discovery` イベントが出ます。`detail.report` に、接続しなかったポートと理由（`no-response` など）が入ります
 - 同じ機能が複数の割り当て先にある場合は、`device.channel('TEMP', 2)` のように `port` を指定します
 
@@ -68,6 +69,7 @@ watcher.stop();
 | `SLinkError` | デバイスが `ERROR` を返した。`code` に `'BAD_REQUEST'` `'ROLE_CONFLICT'` などが入る |
 | `SLinkTimeoutError` | 期限までに応答がなかった |
 | `SLinkDisconnectedError` | 接続が切れた、または閉じた |
+| `SLinkProtocolError` | 機器の応答が規格に合わない（値の長さが足りない、一覧が読み取り中に変わり続ける、など） |
 | `SLinkUsageError` | 送る前に分かる誤り（入力チャンネルへの書き込みなど） |
 
 ### 知っておくこと

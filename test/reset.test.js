@@ -95,3 +95,29 @@ test('修正案の動作（KEEPALIVE に DEVICE_RESET を返す機器）なら�
   assert.deepEqual(resets, [{ lostOutputs: [4] }]);
   assert.deepEqual(device.heldPorts, []);
 });
+
+for (const supportsStatus of [true, false]) {
+  test(`再起動の直後に refresh() を呼んでも、再起動に気付く（CHANNEL_STATUS ${supportsStatus ? 'あり' : 'なし'}）`, async () => {
+    const { device, simDevice, clock } = await connect({ channels: CHANNELS, supportsStatus });
+    const resets = record(device, 'reset');
+    await device.channel('SERVO').write(90);
+    const sub = await device.channel('BUTTON').subscribe(() => {});
+    simDevice.reset();
+    await settle(clock, device.refresh());
+    assert.deepEqual(resets, [{ lostOutputs: [4] }]);
+    assert.deepEqual(device.heldPorts, []);
+    assert.equal(device.state, 'ready');
+    // 通知登録は登録し直されている
+    assert.equal(sub.active, true);
+    assert.equal(simDevice.subscriptionCount, 1);
+  });
+}
+
+test('release() は、割り当て先の番号が正しくなければ何も送らない', async () => {
+  const { device, simDevice } = await connect({ channels: CHANNELS });
+  const sent = simDevice.log.length;
+  for (const port of [undefined, null, NaN, 4.9, -1, 127, 200, '4']) {
+    await assert.rejects(device.release(port), { name: 'SLinkUsageError' }, `port = ${port}`);
+  }
+  assert.equal(simDevice.log.length, sent);
+});
