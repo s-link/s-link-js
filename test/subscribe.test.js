@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SLinkUsageError } from '../src/index.js';
+import { SLinkUsageError } from '../src/s-link.js';
 import { deviceTimeDiff } from '../src/device/subscription.js';
 import { connect, record } from './helpers.js';
 

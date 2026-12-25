@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SLink, createWebMidiPorts } from '../src/index.js';
+import { SLink, createWebMidiPorts } from '../src/s-link.js';
 import { createSimulator, createFakeClock } from '../src/simulator/index.js';
 import { record, settle } from './helpers.js';
 

@@ -5,9 +5,9 @@
   "license": "Apache-2.0",
   "private": true,
   "type": "module",
-  "main": "./src/index.js",
+  "main": "./src/s-link.js",
   "exports": {
-    ".": "./src/index.js",
+    ".": "./src/s-link.js",
     "./simulator": "./src/simulator/index.js"
   },
   "files": [

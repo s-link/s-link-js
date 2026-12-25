@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SLink, SLinkError, SLinkTimeoutError, SLinkUsageError } from '../src/index.js';
+import { SLink, SLinkError, SLinkTimeoutError, SLinkUsageError } from '../src/s-link.js';
 import { connect, settle, hex } from './helpers.js';
 
 const BOARD = {

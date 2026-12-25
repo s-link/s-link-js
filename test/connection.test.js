@@ -6,7 +6,7 @@ import { TransactionIds } from '../src/connection/transaction-ids.js';
 import { buildFrame } from '../src/codec/frame.js';
 import { encodeInt, decodeInt } from '../src/codec/integers.js';
 import { CMD } from '../src/codec/messages.js';
-import { SLinkError, SLinkTimeoutError } from '../src/index.js';
+import { SLinkError, SLinkTimeoutError } from '../src/s-link.js';
 import { createFakeClock } from '../src/simulator/index.js';
 
 function setup() {

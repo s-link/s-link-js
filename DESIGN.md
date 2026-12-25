@@ -36,7 +36,7 @@ s-link.js は、S-LiNK 2.0 の機器をブラウザーから読み書きする�
 
 ```
 src/
-  index.js                  公開 API の出口
+  s-link.js                 公開 API の出口
   errors.js                 例外クラス
   codec/
     integers.js             U7 / S7 / U14 / U28 / S28 / S35 / U42

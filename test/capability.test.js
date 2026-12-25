@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SLink, SLinkUsageError } from '../src/index.js';
+import { SLink, SLinkUsageError } from '../src/s-link.js';
 import { createSimulator, createFakeClock } from '../src/simulator/index.js';
 import { connect, record, settle } from './helpers.js';
 

@@ -3,7 +3,7 @@ const banner = '/*! s-link.js | Apache-2.0 | https://www.apache.org/licenses/LIC
 
 export default [
   {
-    input: 'src/index.js',
+    input: 'src/s-link.js',
     output: [
       { file: 'dist/s-link.mjs', format: 'es', banner },
       { file: 'dist/s-link.js', format: 'iife', name: 'SLinkJS', banner },

@@ -1,4 +1,4 @@
-import { SLink } from '../src/index.js';
+import { SLink } from '../src/s-link.js';
 import { createSimulator, createFakeClock } from '../src/simulator/index.js';
 
 /** 約束が決着するまで、試験用の時計を少しずつ進める。 */

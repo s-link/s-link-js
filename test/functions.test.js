@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FUNCTION_TABLE, SLinkUsageError, defineModel } from '../src/index.js';
+import { FUNCTION_TABLE, SLinkUsageError, defineModel } from '../src/s-link.js';
 import { findFunction, findOfficialByName } from '../src/functions/models.js';
 import { decodeValue, decodeRaw, encodeValue } from '../src/functions/payload.js';
 import { encodeInt } from '../src/codec/integers.js';
