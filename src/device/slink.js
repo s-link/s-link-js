@@ -48,6 +48,8 @@ const DEFAULTS = {
  * イベント:
  * - `deviceconnected` — 機器が見つかり、使える状態になった。`detail: { device }`
  * - `devicedisconnected` — 機器との接続が切れた。`detail: { device }`
+ * - `discovery` — 探索が 1 回終わった（自動の探索も含む）。`detail: { found, report }`。
+ *   `report` は `lastReport` と同じもの
  */
 export class SLink extends EventTarget {
   /**
@@ -235,6 +237,7 @@ export class SLink extends EventTarget {
       input.close().catch(() => {});
     }
     await Promise.all(initializing);
+    this.dispatchEvent(new SLinkEvent('discovery', { found: [...found], report: [...report] }));
     return found;
   }
 

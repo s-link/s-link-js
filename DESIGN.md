@@ -120,6 +120,7 @@ await device.close();
 | `slink.close()` | 全デバイスを閉じる |
 | イベント `deviceconnected` | 機器が見つかった。探索中でも 1 台ずつ届く |
 | イベント `devicedisconnected` | 機器が外れた |
+| イベント `discovery` | 探索が 1 回終わった（抜き差しで始まる自動の探索も含む）。`detail.found` は見つかった機器、`detail.report` は接続しなかったポートと理由（`slink.lastReport` と同じ） |
 | `SLink.defineModel(modelId, 定義)` | 非公式番号の機種別定義を登録する（4.8） |
 
 イベントは標準の `EventTarget`（`addEventListener`）で受け取ります。
@@ -315,6 +316,8 @@ SLink.defineModel('com.example.board', {
 
 Web MIDI の `statechange` で検出します。外れた機器は応答待ちをすべて `SLinkDisconnectedError` で終わらせ、`disconnect` を出します。挿し直された機器は新しい `Device` として探索からやり直します。同じ個体かどうかは、利用者が `deviceId` を比べて判断します。
 
+ポートの `open()` と `close()` は、ポートごとに呼ばれた順に 1 つずつ行います（`transport/web-midi.js`）。挿し直しのときは、入力ポートだけが見えた時点の探索がそのポートを閉じ、直後に出力ポートが現れて次の探索が同じポートを開きます。Chrome の `close()` は少し後で効くので、順に行わないと、開いたはずの入力ポートが閉じて `HELLO` の応答を受け取れません。
+
 ## 7 接続中の管理
 
 ### 7.1 定期問い合わせ
@@ -412,7 +415,7 @@ Worker で間引きを避けられるかは、ブラウザーと OS ごとに実
 
 | # | 内容 | 仮の前提 |
 |---|---|---|
-| 1 | npm のパッケージ名とライセンス | 名前 `s-link`、ライセンスは未定 |
+| 1 | npm のパッケージ名 | 仮の名前 `s-link`。npm に公開するときに決める（ライセンスは Apache License 2.0 に決定） |
 | 2 | 機能表の取り込み方（生成時に仕様リポジトリのパスを指定するか、サブモジュールにするか） | パスを指定 |
 
 **実機がないと確かめられないこと**
@@ -451,4 +454,4 @@ Worker で間引きを避けられるかは、ブラウザーと OS ごとに実
 
 - 実機との通信（10 章の 3〜5）
 - ブラウザーでの動作。Web MIDI を使う部分（`transport/web-midi.js`）、Worker のタイマー、確認用ページ（`examples/index.html`）は、ブラウザーで一度も動かしていない
-- パッケージ名とライセンスが未定のため、`package.json` は `private: true` にしてある
+- パッケージ名が未定のため、`package.json` は `private: true` にしてある（ライセンスは Apache License 2.0）

@@ -39,6 +39,7 @@ await device.close();
 
 - `discover()` は、応答しない MIDI 機器がつながっていると最長 3 秒かかります。見つかった機器は `deviceconnected` イベントで先に届きます
 - あとから挿した機器は自動で探します。抜くと `disconnect` イベントが出ます
+- 探索が終わるたびに `discovery` イベントが出ます。`detail.report` に、接続しなかったポートと理由（`no-response` など）が入ります
 - 同じ機能が複数の割り当て先にある場合は、`device.channel('TEMP', 2)` のように `port` を指定します
 
 ### 値の形
@@ -132,3 +133,7 @@ npm run build:table -- ../s-link-2.0/s-link-spec/S-LiNK2.0/S-LiNK2.0-機能表.m
 
 確認用のページは `examples/index.html` です。モジュールを読み込むので、ファイルを直接開かず、
 このフォルダーを HTTP で配信して開きます（例: `python3 -m http.server` のあと `http://localhost:8000/examples/`）。
+
+## ライセンス
+
+Apache License 2.0 です。全文は `LICENSE` にあります。

@@ -10,40 +10,59 @@ export function createWebMidiPorts(midiAccess) {
   /** @type {Map<string, import('./types.js').OutputPort>} */
   const outputs = new Map();
 
+  /**
+   * ポートごとに、開閉を呼ばれた順に 1 つずつ行う。
+   * Chrome の `close()` は少し後で効くので、閉じ終わる前に `open()` を呼ぶと、
+   * 「すでに開いている」として解決したあとでポートが閉じてしまう。
+   */
+  const serial = () => {
+    /** @type {Promise<void>} */
+    let last = Promise.resolve();
+    return (/** @type {() => Promise<void>} */ task) => {
+      const run = last.then(task);
+      last = run.catch(() => {});
+      return run;
+    };
+  };
+
   /** @param {any} port */
   const wrapInput = (port) => {
+    const inOrder = serial();
     /** @type {import('./types.js').InputPort} */
     const wrapped = {
       id: port.id,
       name: port.name ?? '',
-      open: async () => {
+      open: () => inOrder(async () => {
         // onmidimessage を設定するとポートが開くので、開くときにだけ設定する
         port.onmidimessage = (/** @type {any} */ event) => {
           if (wrapped.ondata && event.data) wrapped.ondata(event.data);
         };
         await port.open();
-      },
-      close: async () => {
+      }),
+      close: () => inOrder(async () => {
         port.onmidimessage = null;
         await port.close();
-      },
+      }),
       ondata: null,
     };
     return wrapped;
   };
 
   /** @param {any} port */
-  const wrapOutput = (port) => ({
-    id: port.id,
-    name: port.name ?? '',
-    open: async () => {
-      await port.open();
-    },
-    close: async () => {
-      await port.close();
-    },
-    send: (/** @type {Uint8Array} */ bytes) => port.send(bytes),
-  });
+  const wrapOutput = (port) => {
+    const inOrder = serial();
+    return {
+      id: port.id,
+      name: port.name ?? '',
+      open: () => inOrder(async () => {
+        await port.open();
+      }),
+      close: () => inOrder(async () => {
+        await port.close();
+      }),
+      send: (/** @type {Uint8Array} */ bytes) => port.send(bytes),
+    };
+  };
 
   /**
    * @template T
