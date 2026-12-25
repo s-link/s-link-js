@@ -1,5 +1,5 @@
 // このファイルは tools/build-function-table.mjs が生成する。手で編集しない。
-// 元の文書: S-LiNK 2.0 機能表 版 0.4
+// 元の文書: S-LiNK 2.0 機能表 版 0.5
 
 /**
  * @typedef {object} FieldDef
@@ -22,7 +22,7 @@
 
 /** @type {{specVersion: string, revision: number, functions: FunctionDef[]}} */
 export const FUNCTION_TABLE = {
-  specVersion: "0.4",
+  specVersion: "0.5",
   revision: 1,
   functions: [
     { id: 0x0100, name: "DIGITAL_IN", ja: "デジタル入力", en: "Digital input", access: "read", kind: "boolean", unit: null, fields: [{ name: "value", type: "U7", scaled: false }] },

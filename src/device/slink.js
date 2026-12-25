@@ -12,7 +12,7 @@ import { Device } from './device.js';
 import { SLinkEvent } from './events.js';
 import { SLinkUsageError } from '../errors.js';
 
-/** このライブラリが対応する最小の `version_minor`（規格書 版 0.4）。 */
+/** このライブラリが対応する最小の `version_minor`（規格書 版 0.4 以降）。 */
 export const MIN_VERSION_MINOR = 2;
 
 /**

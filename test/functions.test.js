@@ -14,7 +14,7 @@ test('機能表：63 件（入力 50 / 出力 13）', () => {
   assert.equal(functions.filter((f) => f.access === 'read').length, 50);
   assert.equal(functions.filter((f) => f.access === 'write').length, 13);
   assert.equal(revision, 1);
-  assert.equal(specVersion, '0.4');
+  assert.equal(specVersion, '0.5');
 });
 
 test('機能表：payload 列の欄の並び', () => {

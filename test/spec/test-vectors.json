@@ -1,0 +1,762 @@
+{
+  "spec": "S-LiNK 2.0",
+  "document_version": "0.5",
+  "version_minor": 2,
+  "function_table_revision": 1,
+  "status": "informative",
+  "note_ja": "S-LiNK 2.0 の実装を確かめるための例（参考）。規格書・機能表の Markdown と食いちがう場合は、Markdown を正とする。バイト列は 16 進数で、空白で区切る。",
+  "note_en": "Informative examples for checking an S-LiNK 2.0 implementation. If they disagree with the Markdown specification or function table, the Markdown is authoritative. Bytes are hexadecimal, separated by spaces.",
+  "encoding": [
+    {
+      "type": "S7",
+      "value": -2,
+      "bytes": "7E",
+      "source": "規格書 4.3"
+    },
+    {
+      "type": "U14",
+      "value": 5000,
+      "bytes": "08 27",
+      "source": "規格書 4.3"
+    },
+    {
+      "type": "S28",
+      "value": 5000,
+      "bytes": "08 27 00 00",
+      "source": "規格書 4.3"
+    },
+    {
+      "type": "S28",
+      "value": -5000,
+      "bytes": "78 58 7F 7F",
+      "source": "規格書 4.3"
+    },
+    {
+      "type": "S35",
+      "value": 5000,
+      "bytes": "08 27 00 00 00",
+      "source": "規格書 4.3"
+    },
+    {
+      "type": "S35",
+      "value": -5000,
+      "bytes": "78 58 7F 7F 7F",
+      "source": "規格書 4.3"
+    },
+    {
+      "type": "S35",
+      "value": 5000000000,
+      "bytes": "00 64 17 50 12",
+      "source": "規格書 4.3"
+    },
+    {
+      "type": "S35",
+      "value": -5000000000,
+      "bytes": "00 1C 68 2F 6D",
+      "source": "規格書 4.3"
+    },
+    {
+      "type": "U42",
+      "value": 1500,
+      "bytes": "5C 0B 00 00 00 00",
+      "source": "規格書 4.3"
+    },
+    {
+      "type": "TEXT",
+      "value": "A1",
+      "bytes": "01 04 01 03",
+      "source": "規格書 4.3"
+    },
+    {
+      "type": "TEXT",
+      "value": "明",
+      "bytes": "06 0E 08 09 0E 08",
+      "source": "規格書 4.3"
+    },
+    {
+      "type": "ASCII",
+      "value": "A1",
+      "bytes": "41 31",
+      "source": "規格書 4.3"
+    },
+    {
+      "type": "U7",
+      "value": 0,
+      "bytes": "00",
+      "source": "型の範囲の端（定義から計算）"
+    },
+    {
+      "type": "U7",
+      "value": 127,
+      "bytes": "7F",
+      "source": "型の範囲の端（定義から計算）"
+    },
+    {
+      "type": "S7",
+      "value": -64,
+      "bytes": "40",
+      "source": "型の範囲の端（定義から計算）"
+    },
+    {
+      "type": "S7",
+      "value": 63,
+      "bytes": "3F",
+      "source": "型の範囲の端（定義から計算）"
+    },
+    {
+      "type": "U14",
+      "value": 0,
+      "bytes": "00 00",
+      "source": "型の範囲の端（定義から計算）"
+    },
+    {
+      "type": "U14",
+      "value": 16383,
+      "bytes": "7F 7F",
+      "source": "型の範囲の端（定義から計算）"
+    },
+    {
+      "type": "U28",
+      "value": 0,
+      "bytes": "00 00 00 00",
+      "source": "型の範囲の端（定義から計算）"
+    },
+    {
+      "type": "U28",
+      "value": 268435455,
+      "bytes": "7F 7F 7F 7F",
+      "source": "型の範囲の端（定義から計算）"
+    },
+    {
+      "type": "S28",
+      "value": -134217728,
+      "bytes": "00 00 00 40",
+      "source": "型の範囲の端（定義から計算）"
+    },
+    {
+      "type": "S28",
+      "value": 134217727,
+      "bytes": "7F 7F 7F 3F",
+      "source": "型の範囲の端（定義から計算）"
+    },
+    {
+      "type": "S35",
+      "value": -17179869184,
+      "bytes": "00 00 00 00 40",
+      "source": "型の範囲の端（定義から計算）"
+    },
+    {
+      "type": "S35",
+      "value": 17179869183,
+      "bytes": "7F 7F 7F 7F 3F",
+      "source": "型の範囲の端（定義から計算）"
+    },
+    {
+      "type": "U42",
+      "value": 0,
+      "bytes": "00 00 00 00 00 00",
+      "source": "型の範囲の端（定義から計算）"
+    },
+    {
+      "type": "U42",
+      "value": 4398046511103,
+      "bytes": "7F 7F 7F 7F 7F 7F",
+      "source": "型の範囲の端（定義から計算）"
+    }
+  ],
+  "spec_examples": [
+    {
+      "name": "HELLO request",
+      "section": "4.1",
+      "fields": {
+        "transaction_id": 1
+      },
+      "bytes": "F0 00 40 08 02 00 02 01 00 F7"
+    },
+    {
+      "name": "HELLO response",
+      "section": "4.1",
+      "fields": {
+        "transaction_id": 1,
+        "version_minor": 2,
+        "function_table_revision": 1
+      },
+      "bytes": "F0 00 40 08 02 00 05 01 00 02 01 00 F7"
+    },
+    {
+      "name": "DEVICE_ID request",
+      "section": "5.6",
+      "fields": {
+        "transaction_id": 2
+      },
+      "bytes": "F0 00 40 08 02 02 02 02 00 F7"
+    },
+    {
+      "name": "DEVICE_ID response",
+      "section": "5.6",
+      "fields": {
+        "transaction_id": 2,
+        "device_id": "A1"
+      },
+      "bytes": "F0 00 40 08 02 02 04 02 00 41 31 F7"
+    },
+    {
+      "name": "CHANNEL_ELECTRICAL request",
+      "section": "5.10",
+      "fields": {
+        "transaction_id": 1,
+        "function": "ANALOG_IN",
+        "function_id": 258,
+        "port": 2
+      },
+      "bytes": "F0 00 40 08 02 06 05 01 00 02 02 02 F7"
+    },
+    {
+      "name": "CHANNEL_ELECTRICAL response",
+      "section": "5.10",
+      "fields": {
+        "transaction_id": 1,
+        "function": "ANALOG_IN",
+        "function_id": 258,
+        "port": 2,
+        "field_mask": 16,
+        "pull_mv": 2500,
+        "pull_ohm": 235000
+      },
+      "bytes": "F0 00 40 08 02 06 0C 01 00 02 02 02 10 44 13 78 2B 0E 00 F7"
+    }
+  ],
+  "receiving": [
+    {
+      "name": "HELLO request with a Timing Clock (F8) inside",
+      "section": "4.4",
+      "stream": "F0 00 40 08 02 00 02 01 F8 00 F7",
+      "message": "F0 00 40 08 02 00 02 01 00 F7",
+      "note_ja": "System Real Time は切り分け、長さに含めない",
+      "note_en": "System Real Time bytes are split out and not counted in the length."
+    }
+  ],
+  "usb_midi_packets": [
+    {
+      "name": "HELLO request (ends with 1 byte, CIN 0x5)",
+      "section": "4.4",
+      "midi_bytes": 10,
+      "message": "F0 00 40 08 02 00 02 01 00 F7",
+      "packets": "04 F0 00 40 | 04 08 02 00 | 04 02 01 00 | 05 F7 00 00"
+    },
+    {
+      "name": "CAPABILITY request (ends with 2 bytes, CIN 0x6)",
+      "section": "4.4",
+      "midi_bytes": 11,
+      "message": "F0 00 40 08 02 04 03 02 00 00 F7",
+      "packets": "04 F0 00 40 | 04 08 02 04 | 04 03 02 00 | 06 00 F7 00"
+    },
+    {
+      "name": "DEVICE_ID response (ends with 3 bytes, CIN 0x7)",
+      "section": "4.4",
+      "midi_bytes": 12,
+      "message": "F0 00 40 08 02 02 04 02 00 41 31 F7",
+      "packets": "04 F0 00 40 | 04 08 02 02 | 04 04 02 00 | 07 41 31 F7"
+    }
+  ],
+  "session": {
+    "note_ja": "例の機器 1 台に、上から順にリクエストを送ったときのやりとり。順番に意味がある（step 2 は CAPABILITY の前なので DEVICE_RESET、step 12 は拒否されるので出力は変わらない）。",
+    "note_en": "Exchanges with one example device, sent in this order. Order matters: step 2 comes before CAPABILITY and gets DEVICE_RESET; step 12 is rejected, so the output does not change.",
+    "device": {
+      "device_id": "A1",
+      "unimplemented_commands": [
+        "PORT_NAME"
+      ],
+      "channels": [
+        {
+          "function": "TEMP",
+          "function_id": 772,
+          "port": 0,
+          "flags": 8,
+          "bits": 0,
+          "reference_mv": 0,
+          "exponent": -2,
+          "note_ja": "内蔵の温度センサー。23.50 ℃",
+          "descriptor": "04 06 00 08 00 00 00 7E"
+        },
+        {
+          "function": "ACCEL",
+          "function_id": 1027,
+          "port": 1,
+          "flags": 8,
+          "bits": 0,
+          "reference_mv": 0,
+          "exponent": -4,
+          "note_ja": "内蔵の加速度センサー。x 0.1234、y −0.0567、z 9.8066 m/s²",
+          "descriptor": "03 08 01 08 00 00 00 7C"
+        },
+        {
+          "function": "ANALOG_IN",
+          "function_id": 258,
+          "port": 2,
+          "flags": 16,
+          "bits": 12,
+          "reference_mv": 3300,
+          "exponent": 0,
+          "note_ja": "外付け端子のアナログ入力。12 bit、基準電圧 3300 mV、値 2048",
+          "descriptor": "02 02 02 10 0C 64 19 00"
+        },
+        {
+          "function": "TEMP",
+          "function_id": 772,
+          "port": 2,
+          "flags": 16,
+          "bits": 0,
+          "reference_mv": 0,
+          "exponent": -2,
+          "note_ja": "外付け端子の温度プローブ。プローブはつながっていない",
+          "descriptor": "04 06 02 10 00 00 00 7E"
+        },
+        {
+          "function": "MOTOR",
+          "function_id": 4100,
+          "port": 3,
+          "flags": 17,
+          "bits": 0,
+          "reference_mv": 0,
+          "exponent": -2,
+          "note_ja": "モーター出力。正転・逆転とも受け付ける",
+          "descriptor": "04 20 03 11 00 00 00 7E"
+        }
+      ]
+    },
+    "exchanges": [
+      {
+        "step": 1,
+        "name": "HELLO",
+        "section": "5.4",
+        "request": {
+          "command": "HELLO",
+          "fields": {
+            "transaction_id": 1
+          },
+          "bytes": "F0 00 40 08 02 00 02 01 00 F7"
+        },
+        "response": {
+          "command": "HELLO",
+          "fields": {
+            "transaction_id": 1,
+            "version_minor": 2,
+            "function_table_revision": 1
+          },
+          "bytes": "F0 00 40 08 02 00 05 01 00 02 01 00 F7"
+        }
+      },
+      {
+        "step": 2,
+        "name": "READ before CAPABILITY",
+        "section": "5.14.2 (4)",
+        "request": {
+          "command": "READ",
+          "fields": {
+            "transaction_id": 2,
+            "function": "TEMP",
+            "function_id": 772,
+            "port": 0
+          },
+          "bytes": "F0 00 40 08 02 10 05 02 00 04 06 00 F7"
+        },
+        "response": {
+          "command": "ERROR",
+          "fields": {
+            "transaction_id": 2,
+            "request_command": "READ",
+            "function_id": 772,
+            "port": 0,
+            "error": "DEVICE_RESET"
+          },
+          "bytes": "F0 00 40 08 02 0A 07 02 00 10 04 06 00 08 F7"
+        }
+      },
+      {
+        "step": 3,
+        "name": "CAPABILITY",
+        "section": "5.8",
+        "request": {
+          "command": "CAPABILITY",
+          "fields": {
+            "transaction_id": 3,
+            "index": 0
+          },
+          "bytes": "F0 00 40 08 02 04 03 03 00 00 F7"
+        },
+        "response": {
+          "command": "CAPABILITY",
+          "fields": {
+            "transaction_id": 3,
+            "total": 5,
+            "index": 0,
+            "descriptor_bytes": 8,
+            "descriptors": 5
+          },
+          "bytes": "F0 00 40 08 02 04 2D 03 00 05 00 08 04 06 00 08 00 00 00 7E 03 08 01 08 00 00 00 7C 02 02 02 10 0C 64 19 00 04 06 02 10 00 00 00 7E 04 20 03 11 00 00 00 7E F7"
+        }
+      },
+      {
+        "step": 4,
+        "name": "READ a scalar",
+        "section": "5.16",
+        "request": {
+          "command": "READ",
+          "fields": {
+            "transaction_id": 4,
+            "function": "TEMP",
+            "function_id": 772,
+            "port": 0
+          },
+          "bytes": "F0 00 40 08 02 10 05 04 00 04 06 00 F7"
+        },
+        "response": {
+          "command": "READ",
+          "fields": {
+            "transaction_id": 4,
+            "function": "TEMP",
+            "function_id": 772,
+            "port": 0,
+            "value": {
+              "value": 2350
+            }
+          },
+          "bytes": "F0 00 40 08 02 10 09 04 00 04 06 00 2E 12 00 00 F7"
+        }
+      },
+      {
+        "step": 5,
+        "name": "READ three axes",
+        "section": "5.16",
+        "request": {
+          "command": "READ",
+          "fields": {
+            "transaction_id": 5,
+            "function": "ACCEL",
+            "function_id": 1027,
+            "port": 1
+          },
+          "bytes": "F0 00 40 08 02 10 05 05 00 03 08 01 F7"
+        },
+        "response": {
+          "command": "READ",
+          "fields": {
+            "transaction_id": 5,
+            "function": "ACCEL",
+            "function_id": 1027,
+            "port": 1,
+            "value": {
+              "x": 1234,
+              "y": -567,
+              "z": 98066
+            }
+          },
+          "bytes": "F0 00 40 08 02 10 11 05 00 03 08 01 52 09 00 00 49 7B 7F 7F 12 7E 05 00 F7"
+        }
+      },
+      {
+        "step": 6,
+        "name": "READ an analog input",
+        "section": "5.16.1",
+        "request": {
+          "command": "READ",
+          "fields": {
+            "transaction_id": 6,
+            "function": "ANALOG_IN",
+            "function_id": 258,
+            "port": 2
+          },
+          "bytes": "F0 00 40 08 02 10 05 06 00 02 02 02 F7"
+        },
+        "response": {
+          "command": "READ",
+          "fields": {
+            "transaction_id": 6,
+            "function": "ANALOG_IN",
+            "function_id": 258,
+            "port": 2,
+            "value": {
+              "value": 2048
+            }
+          },
+          "bytes": "F0 00 40 08 02 10 09 06 00 02 02 02 00 10 00 00 F7"
+        }
+      },
+      {
+        "step": 7,
+        "name": "READ with no sensor attached",
+        "section": "5.14",
+        "request": {
+          "command": "READ",
+          "fields": {
+            "transaction_id": 7,
+            "function": "TEMP",
+            "function_id": 772,
+            "port": 2
+          },
+          "bytes": "F0 00 40 08 02 10 05 07 00 04 06 02 F7"
+        },
+        "response": {
+          "command": "ERROR",
+          "fields": {
+            "transaction_id": 7,
+            "request_command": "READ",
+            "function_id": 772,
+            "port": 2,
+            "error": "NOT_PRESENT"
+          },
+          "bytes": "F0 00 40 08 02 0A 07 07 00 10 04 06 02 04 F7"
+        }
+      },
+      {
+        "step": 8,
+        "name": "READ a function the device does not declare",
+        "section": "5.14.2 (5)",
+        "request": {
+          "command": "READ",
+          "fields": {
+            "transaction_id": 8,
+            "function": "HUMID",
+            "function_id": 773,
+            "port": 0
+          },
+          "bytes": "F0 00 40 08 02 10 05 08 00 05 06 00 F7"
+        },
+        "response": {
+          "command": "ERROR",
+          "fields": {
+            "transaction_id": 8,
+            "request_command": "READ",
+            "function_id": 773,
+            "port": 0,
+            "error": "UNSUPPORTED_FUNCTION_ID"
+          },
+          "bytes": "F0 00 40 08 02 0A 07 08 00 10 05 06 00 02 F7"
+        }
+      },
+      {
+        "step": 9,
+        "name": "READ a function on the wrong port",
+        "section": "5.14.2 (6)",
+        "request": {
+          "command": "READ",
+          "fields": {
+            "transaction_id": 9,
+            "function": "ACCEL",
+            "function_id": 1027,
+            "port": 0
+          },
+          "bytes": "F0 00 40 08 02 10 05 09 00 03 08 00 F7"
+        },
+        "response": {
+          "command": "ERROR",
+          "fields": {
+            "transaction_id": 9,
+            "request_command": "READ",
+            "function_id": 1027,
+            "port": 0,
+            "error": "BAD_PORT"
+          },
+          "bytes": "F0 00 40 08 02 0A 07 09 00 10 03 08 00 03 F7"
+        }
+      },
+      {
+        "step": 10,
+        "name": "WRITE +50 %",
+        "section": "5.18",
+        "request": {
+          "command": "WRITE",
+          "fields": {
+            "transaction_id": 10,
+            "function": "MOTOR",
+            "function_id": 4100,
+            "port": 3,
+            "value": {
+              "value": 5000
+            }
+          },
+          "bytes": "F0 00 40 08 02 20 09 0A 00 04 20 03 08 27 00 00 F7"
+        },
+        "response": {
+          "command": "ACK",
+          "fields": {
+            "transaction_id": 10,
+            "request_command": "WRITE",
+            "function_id": 4100,
+            "port": 3
+          },
+          "bytes": "F0 00 40 08 02 09 06 0A 00 20 04 20 03 F7"
+        }
+      },
+      {
+        "step": 11,
+        "name": "WRITE -50 %",
+        "section": "5.18",
+        "request": {
+          "command": "WRITE",
+          "fields": {
+            "transaction_id": 11,
+            "function": "MOTOR",
+            "function_id": 4100,
+            "port": 3,
+            "value": {
+              "value": -5000
+            }
+          },
+          "bytes": "F0 00 40 08 02 20 09 0B 00 04 20 03 78 58 7F 7F F7"
+        },
+        "response": {
+          "command": "ACK",
+          "fields": {
+            "transaction_id": 11,
+            "request_command": "WRITE",
+            "function_id": 4100,
+            "port": 3
+          },
+          "bytes": "F0 00 40 08 02 09 06 0B 00 20 04 20 03 F7"
+        }
+      },
+      {
+        "step": 12,
+        "name": "WRITE out of range (100.01 %)",
+        "section": "5.18",
+        "request": {
+          "command": "WRITE",
+          "fields": {
+            "transaction_id": 12,
+            "function": "MOTOR",
+            "function_id": 4100,
+            "port": 3,
+            "value": {
+              "value": 10001
+            }
+          },
+          "bytes": "F0 00 40 08 02 20 09 0C 00 04 20 03 11 4E 00 00 F7"
+        },
+        "response": {
+          "command": "ERROR",
+          "fields": {
+            "transaction_id": 12,
+            "request_command": "WRITE",
+            "function_id": 4100,
+            "port": 3,
+            "error": "BAD_REQUEST"
+          },
+          "bytes": "F0 00 40 08 02 0A 07 0C 00 20 04 20 03 01 F7"
+        }
+      },
+      {
+        "step": 13,
+        "name": "KEEPALIVE",
+        "section": "5.12",
+        "request": {
+          "command": "KEEPALIVE",
+          "fields": {
+            "transaction_id": 13
+          },
+          "bytes": "F0 00 40 08 02 08 02 0D 00 F7"
+        },
+        "response": {
+          "command": "KEEPALIVE",
+          "fields": {
+            "transaction_id": 13
+          },
+          "bytes": "F0 00 40 08 02 08 02 0D 00 F7"
+        }
+      },
+      {
+        "step": 14,
+        "name": "PORT_RELEASE",
+        "section": "5.19",
+        "request": {
+          "command": "PORT_RELEASE",
+          "fields": {
+            "transaction_id": 14,
+            "port": 3
+          },
+          "bytes": "F0 00 40 08 02 21 03 0E 00 03 F7"
+        },
+        "response": {
+          "command": "ACK",
+          "fields": {
+            "transaction_id": 14,
+            "request_command": "PORT_RELEASE",
+            "function_id": 16383,
+            "port": 3
+          },
+          "bytes": "F0 00 40 08 02 09 06 0E 00 21 7F 7F 03 F7"
+        }
+      },
+      {
+        "step": 15,
+        "name": "A command the device does not implement",
+        "section": "5.14",
+        "request": {
+          "command": "PORT_NAME",
+          "fields": {
+            "transaction_id": 15,
+            "port": 0
+          },
+          "bytes": "F0 00 40 08 02 07 03 0F 00 00 F7"
+        },
+        "response": {
+          "command": "ERROR",
+          "fields": {
+            "transaction_id": 15,
+            "request_command": "PORT_NAME",
+            "function_id": 16383,
+            "port": 127,
+            "error": "UNSUPPORTED_COMMAND"
+          },
+          "bytes": "F0 00 40 08 02 0A 07 0F 00 07 7F 7F 7F 09 F7"
+        }
+      },
+      {
+        "step": 16,
+        "name": "READ without the port field (payload_length matches)",
+        "section": "5.14, 5.14.2 (3)",
+        "request": {
+          "command": "READ",
+          "fields": {
+            "transaction_id": 16,
+            "function": "TEMP",
+            "function_id": 772
+          },
+          "bytes": "F0 00 40 08 02 10 04 10 00 04 06 F7"
+        },
+        "response": {
+          "command": "ERROR",
+          "fields": {
+            "transaction_id": 16,
+            "request_command": "READ",
+            "function_id": 772,
+            "port": 127,
+            "error": "BAD_REQUEST"
+          },
+          "bytes": "F0 00 40 08 02 0A 07 10 00 10 04 06 7F 01 F7"
+        }
+      },
+      {
+        "step": 17,
+        "name": "DEVICE_ID",
+        "section": "5.6",
+        "request": {
+          "command": "DEVICE_ID",
+          "fields": {
+            "transaction_id": 17
+          },
+          "bytes": "F0 00 40 08 02 02 02 11 00 F7"
+        },
+        "response": {
+          "command": "DEVICE_ID",
+          "fields": {
+            "transaction_id": 17,
+            "device_id": "A1"
+          },
+          "bytes": "F0 00 40 08 02 02 04 11 00 41 31 F7"
+        }
+      }
+    ]
+  }
+}

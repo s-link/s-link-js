@@ -5,7 +5,7 @@
 s-link.js は、S-LiNK 2.0 の機器をブラウザーから Web MIDI で読み書きするためのライブラリです。機種に依存せず、機器が宣言した「チャンネル」（機能と割り当て先の組）を読み書きします。
 
 - 使い方は `README.md`、設計の考え方と内部の構成は `DESIGN.md` にあります。**作業の前に両方を読みます。API や動作を変えたら、両方を直します。**
-- 実装している仕様: S-LiNK 2.0 規格書・機能表 版 0.4（`version_minor` 2、`function_table_revision` 1）。公開元は https://github.com/s-link/s-link-spec
+- 実装している仕様: S-LiNK 2.0 規格書・機能表 版 0.5（`version_minor` 2、`function_table_revision` 1）。公開元は https://github.com/s-link/s-link-spec
 - 文書、コメント、コミットメッセージは日本語で書きます。
 
 ## コマンド
@@ -31,7 +31,7 @@ Node 20 以上が要ります。
 - `src/codec/` … バイト列の符号化と復元。`src/transport/web-midi.js` … Web MIDI との口
 - `tools/function-overrides.json` … 機能表のマークダウンから機械的に読めない情報
 - `examples/index.html` … 確認用のページ（`src/` を直接読みこむ。ビルドは要らない）
-- `test/` … 試験。`test/helpers.js` に、シミュレーターへの接続などの共通の処理があります
+- `test/` … 試験。`test/helpers.js` に、シミュレーターへの接続などの共通の処理があります。`test/spec/test-vectors.json` は仕様リポジトリのテストベクタの複製（手で直さない。仕様が改訂されたら入れ替える）
 - `dist/` … 生成物。`main` にはコミットしません（`.gitignore` で除外）
 
 層の依存は `device` → `connection` → `functions` → `codec` の一方向です。逆向きの参照を足しません。
