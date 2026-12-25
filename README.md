@@ -10,12 +10,41 @@ S-LiNK 2.0 の機器を、ブラウザーから Web MIDI で読み書きする�
 | 実行時の依存 | なし |
 | 状態 | シミュレーター相手の試験は通過。Chrome と実機（micro:bit）で、接続・読み取り・USB の抜き差しを確認済み。非表示のタブでの維持送信、複数台の同時接続、Chromebook・iPad は未確認 |
 
-設計の考え方と内部の構成は [DESIGN.md](DESIGN.md) にあります。
+設計の考え方と内部の構成、ライブラリ自体を直すときの手順は [DESIGN.md](DESIGN.md) にあります。
 
 ## 使い方
 
+### 読みこみ方
+
+ビルド済みのファイルを GitHub Pages で配信しています。インストールは要りません。
+
+| ファイル | URL | 読みこみ方 |
+|---|---|---|
+| `s-link.js` | https://s-link.github.io/s-link-js/s-link.js | `<script>` で読む。グローバルの `SLinkJS` から使う |
+| `s-link.mjs` | https://s-link.github.io/s-link-js/s-link.mjs | ES モジュールとして `import` する |
+| `s-link-simulator.mjs` | https://s-link.github.io/s-link-js/s-link-simulator.mjs | シミュレーター（下の「シミュレーター」） |
+
+```html
+<!-- <script> で読む場合 -->
+<script src="https://s-link.github.io/s-link-js/s-link.js"></script>
+<script>
+  const { SLink } = SLinkJS;
+</script>
+
+<!-- モジュールとして読む場合 -->
+<script type="module">
+  import { SLink } from 'https://s-link.github.io/s-link-js/s-link.mjs';
+</script>
+```
+
+- 動作を試せる確認用のページが https://s-link.github.io/s-link-js/examples/ にあります。実機が無くても、シミュレーターで試せます
+- Web MIDI に対応したブラウザー（Chrome、Edge など）で、`https://` か `localhost` のページから使います
+- 学校などのフィルタリングで `github.io` が止められる環境では、上のファイルを自分のサイトに置いて読みこみます。ほかのファイルは読みこまないので、1 ファイルだけで動きます
+
+### 基本
+
 ```js
-import { SLink } from 's-link';
+import { SLink } from 'https://s-link.github.io/s-link-js/s-link.mjs';
 
 const slink = await SLink.open();          // Web MIDI（SysEx の許可）を取得
 const [device] = await slink.discover();   // すべての MIDI ポートへ HELLO を送って探す
@@ -98,8 +127,8 @@ SLink.defineModel('com.example.board', {
 実機なしで試験するためのデバイスシミュレーターを同梱しています。
 
 ```js
-import { SLink } from 's-link';
-import { createSimulator, createFakeClock } from 's-link/simulator';
+import { SLink } from 'https://s-link.github.io/s-link-js/s-link.mjs';
+import { createSimulator, createFakeClock } from 'https://s-link.github.io/s-link-js/s-link-simulator.mjs';
 
 const clock = createFakeClock();            // 時間を手で進められる時計（省くと実時間）
 const sim = createSimulator({ clock });
@@ -117,26 +146,6 @@ board.reset();                              // 再起動させる
 ```
 
 応答の欠落、通知の欠落、応答の分割、抜き差し、拡張モジュールの着脱も再現できます。使い方の例は `test/` にあります。
-
-## 開発
-
-```bash
-npm install
-npm test                 # 試験（Node の標準の試験機能）
-npm run typecheck        # 型の検査
-npm run build            # dist/ に 1 ファイル版と型定義を出力
-```
-
-機能表が改訂されたら、仕様リポジトリ（https://github.com/s-link/s-link-spec ）の `S-LiNK2.0/S-LiNK2.0-機能表.md` からデータを作り直します。
-仕様リポジトリを手元に複製し、機能表のファイルの場所を渡します。
-
-```bash
-git clone https://github.com/s-link/s-link-spec.git ../s-link-spec
-npm run build:table -- ../s-link-spec/S-LiNK2.0/S-LiNK2.0-機能表.md
-```
-
-確認用のページは `examples/index.html` です。モジュールを読み込むので、ファイルを直接開かず、
-このフォルダーを HTTP で配信して開きます（例: `python3 -m http.server` のあと `http://localhost:8000/examples/`）。
 
 ## ライセンス
 

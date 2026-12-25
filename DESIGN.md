@@ -471,3 +471,26 @@ Worker で間引きを避けられるかは、ブラウザーと OS ごとに実
 - 複数台の同時接続、6.4 の探し直し（シミュレーターでだけ確認）
 - Chromebook、iPad、学校のフィルタリングの内側での動作
 - パッケージ名が未定のため、`package.json` は `private: true` にしてある（ライセンスは Apache License 2.0）
+
+## 12 開発
+
+ライブラリ自体を直すときの手順です。使うだけなら要りません。
+
+```bash
+npm install
+npm test                 # 試験（Node の標準の試験機能）
+npm run typecheck        # 型の検査
+npm run check            # 型の検査と試験をまとめて実行
+npm run build            # dist/ に 1 ファイル版と型定義を出力
+```
+
+機能表が改訂されたら、仕様リポジトリ（https://github.com/s-link/s-link-spec ）の `S-LiNK2.0/S-LiNK2.0-機能表.md` からデータを作り直します。
+仕様リポジトリを手元に複製し、機能表のファイルの場所を渡します。
+
+```bash
+git clone https://github.com/s-link/s-link-spec.git ../s-link-spec
+npm run build:table -- ../s-link-spec/S-LiNK2.0/S-LiNK2.0-機能表.md
+```
+
+確認用のページは `examples/index.html` です。`src/` のモジュールを直接読みこむので、ビルドは要りません。ファイルを直接開かず、
+このフォルダーを HTTP で配信して開きます（例: `python3 -m http.server` のあと `http://localhost:8000/examples/`）。
