@@ -6,7 +6,7 @@ S-LiNK 2.0 の機器を、ブラウザーから Web MIDI で読み書きする�
 | 項目 | 内容 |
 |---|---|
 | 版 | 0.1.0（npm には未公開） |
-| 対象の仕様 | S-LiNK 2.0 規格書・機能表 版 0.4（`version_minor` 2、`function_table_revision` 1） |
+| 対象の仕様 | S-LiNK 2.0 規格書・機能表 版 0.4（`version_minor` 2、`function_table_revision` 1）。公開元は https://github.com/s-link/s-link-spec |
 | 実行時の依存 | なし |
 | 状態 | シミュレーター相手の試験は通過。Chrome と実機（micro:bit）で、接続・読み取り・USB の抜き差しを確認済み。非表示のタブでの維持送信、複数台の同時接続、Chromebook・iPad は未確認 |
 
@@ -127,10 +127,12 @@ npm run typecheck        # 型の検査
 npm run build            # dist/ に 1 ファイル版と型定義を出力
 ```
 
-機能表が改訂されたら、仕様リポジトリのマークダウンからデータを作り直します。
+機能表が改訂されたら、仕様リポジトリ（https://github.com/s-link/s-link-spec ）の `S-LiNK2.0/S-LiNK2.0-機能表.md` からデータを作り直します。
+仕様リポジトリを手元に複製し、機能表のファイルの場所を渡します。
 
 ```bash
-npm run build:table -- ../s-link-2.0/s-link-spec/S-LiNK2.0/S-LiNK2.0-機能表.md
+git clone https://github.com/s-link/s-link-spec.git ../s-link-spec
+npm run build:table -- ../s-link-spec/S-LiNK2.0/S-LiNK2.0-機能表.md
 ```
 
 確認用のページは `examples/index.html` です。モジュールを読み込むので、ファイルを直接開かず、
