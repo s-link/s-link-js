@@ -1,3 +1,4 @@
+/*! s-link.js | Apache-2.0 | https://www.apache.org/licenses/LICENSE-2.0 */
 // メッセージの外枠（規格書 4.1）。
 //   F0 00 40 08 02 <コマンド> <payload_length> <ペイロード...> F7
 

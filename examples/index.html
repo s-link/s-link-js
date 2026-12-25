@@ -162,6 +162,10 @@ function renderDevice(device) {
 }
 
 function attach(slink) {
+  // 抜き差しで始まる自動の探索も含めて、接続しなかったポートを記録に出す
+  slink.addEventListener('discovery', (e) => {
+    for (const r of e.detail.report) log(`接続しなかったポート: ${r.output}（${r.reason}）`);
+  });
   slink.addEventListener('deviceconnected', (e) => {
     const { device } = e.detail;
     log(`接続: ${device.modelId ?? device.outputName}（チャンネル ${device.channels.length} 件）`);
@@ -194,7 +198,6 @@ function attach(slink) {
 async function discover(slink, label) {
   $('status').textContent = '探しています…';
   const found = await slink.discover();
-  for (const r of slink.lastReport) log(`接続しなかったポート: ${r.output}（${r.reason}）`);
   $('status').textContent = `${label}: ${slink.devices.length} 台`;
   if (found.length === 0) log('S-LiNK 2.0 の機器は見つかりませんでした');
 }

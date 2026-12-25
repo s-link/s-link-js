@@ -1,3 +1,4 @@
+/*! s-link.js | Apache-2.0 | https://www.apache.org/licenses/LICENSE-2.0 */
 // メッセージの外枠（規格書 4.1）。
 //   F0 00 40 08 02 <コマンド> <payload_length> <ペイロード...> F7
 
@@ -659,40 +660,59 @@ function createWebMidiPorts(midiAccess) {
   /** @type {Map<string, import('./types.js').OutputPort>} */
   const outputs = new Map();
 
+  /**
+   * ポートごとに、開閉を呼ばれた順に 1 つずつ行う。
+   * Chrome の `close()` は少し後で効くので、閉じ終わる前に `open()` を呼ぶと、
+   * 「すでに開いている」として解決したあとでポートが閉じてしまう。
+   */
+  const serial = () => {
+    /** @type {Promise<void>} */
+    let last = Promise.resolve();
+    return (/** @type {() => Promise<void>} */ task) => {
+      const run = last.then(task);
+      last = run.catch(() => {});
+      return run;
+    };
+  };
+
   /** @param {any} port */
   const wrapInput = (port) => {
+    const inOrder = serial();
     /** @type {import('./types.js').InputPort} */
     const wrapped = {
       id: port.id,
       name: port.name ?? '',
-      open: async () => {
+      open: () => inOrder(async () => {
         // onmidimessage を設定するとポートが開くので、開くときにだけ設定する
         port.onmidimessage = (/** @type {any} */ event) => {
           if (wrapped.ondata && event.data) wrapped.ondata(event.data);
         };
         await port.open();
-      },
-      close: async () => {
+      }),
+      close: () => inOrder(async () => {
         port.onmidimessage = null;
         await port.close();
-      },
+      }),
       ondata: null,
     };
     return wrapped;
   };
 
   /** @param {any} port */
-  const wrapOutput = (port) => ({
-    id: port.id,
-    name: port.name ?? '',
-    open: async () => {
-      await port.open();
-    },
-    close: async () => {
-      await port.close();
-    },
-    send: (/** @type {Uint8Array} */ bytes) => port.send(bytes),
-  });
+  const wrapOutput = (port) => {
+    const inOrder = serial();
+    return {
+      id: port.id,
+      name: port.name ?? '',
+      open: () => inOrder(async () => {
+        await port.open();
+      }),
+      close: () => inOrder(async () => {
+        await port.close();
+      }),
+      send: (/** @type {Uint8Array} */ bytes) => port.send(bytes),
+    };
+  };
 
   /**
    * @template T
@@ -2749,6 +2769,8 @@ const DEFAULTS = {
  * イベント:
  * - `deviceconnected` — 機器が見つかり、使える状態になった。`detail: { device }`
  * - `devicedisconnected` — 機器との接続が切れた。`detail: { device }`
+ * - `discovery` — 探索が 1 回終わった（自動の探索も含む）。`detail: { found, report }`。
+ *   `report` は `lastReport` と同じもの
  */
 class SLink extends EventTarget {
   /**
@@ -2936,6 +2958,7 @@ class SLink extends EventTarget {
       input.close().catch(() => {});
     }
     await Promise.all(initializing);
+    this.dispatchEvent(new SLinkEvent('discovery', { found: [...found], report: [...report] }));
     return found;
   }
 
