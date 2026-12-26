@@ -1,4 +1,4 @@
-# s-link.js 利用者マニュアル
+# s-link.js マニュアル
 
 s-link.js を使って、S-LiNK 2.0 の機器を読み書きする Web ページを作る人のための手引きです。
 ライブラリ自体を直す人は [DESIGN.md](DESIGN.md) を読んでください。
