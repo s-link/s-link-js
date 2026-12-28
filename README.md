@@ -6,7 +6,7 @@ S-LiNK 2.0 の機器を、ブラウザーから Web MIDI で読み書きする�
 | 項目 | 内容 |
 |---|---|
 | 版 | 0.1.0（npm には未公開） |
-| 対象の仕様 | S-LiNK 2.0 規格書・機能表 版 0.5（`version_minor` 2、`function_table_revision` 1）。公開元は https://github.com/s-link/s-link-spec |
+| 対象の仕様 | S-LiNK 2.0 規格書・機能表 版 0.6（`version_minor` 2、`function_table_revision` 1）。公開元は https://github.com/s-link/s-link-spec |
 | 実行時の依存 | なし |
 | 状態 | シミュレーター相手の試験は通過。Chrome と実機（micro:bit）で、接続・読み取り・USB の抜き差しを確認済み。非表示のタブでの維持送信、複数台の同時接続、Chromebook・iPad は未確認 |
 
