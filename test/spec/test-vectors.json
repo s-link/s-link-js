@@ -260,8 +260,8 @@
     }
   ],
   "session": {
-    "note_ja": "例の機器 1 台に、上から順にリクエストを送ったときのやりとり。順番に意味がある（step 2 は CAPABILITY の前なので DEVICE_RESET、step 12 は拒否されるので出力は変わらない）。",
-    "note_en": "Exchanges with one example device, sent in this order. Order matters: step 2 comes before CAPABILITY and gets DEVICE_RESET; step 12 is rejected, so the output does not change.",
+    "note_ja": "例の機器 1 台に、上から順にリクエストを送ったときのやりとり。順番に意味がある（step 2 は CAPABILITY の前なので DEVICE_RESET、step 12 は拒否されるので出力は変わらない）。step 18 は、定義より長いリクエストの例で、後ろの byte を読み飛ばして処理する。step 19 は、長さが不正なメッセージの例で、request の malformed が true。",
+    "note_en": "Exchanges with one example device, sent in this order. Order matters: step 2 comes before CAPABILITY and gets DEVICE_RESET; step 12 is rejected, so the output does not change. Step 18 is a request longer than its definition; the device ignores the trailing byte. Step 19 is a message with a wrong length; its request is marked malformed.",
     "device": {
       "device_id": "A1",
       "unimplemented_commands": [
@@ -755,6 +755,61 @@
             "device_id": "A1"
           },
           "bytes": "F0 00 40 08 02 02 04 11 00 41 31 F7"
+        }
+      },
+      {
+        "step": 18,
+        "name": "READ with one extra byte after the port field (payload_length matches)",
+        "section": "5.14.2",
+        "request": {
+          "command": "READ",
+          "fields": {
+            "transaction_id": 18,
+            "function": "TEMP",
+            "function_id": 772,
+            "port": 0,
+            "extra_bytes": 1
+          },
+          "bytes": "F0 00 40 08 02 10 06 12 00 04 06 00 00 F7"
+        },
+        "response": {
+          "command": "READ",
+          "fields": {
+            "transaction_id": 18,
+            "function": "TEMP",
+            "function_id": 772,
+            "port": 0,
+            "value": {
+              "value": 2350
+            }
+          },
+          "bytes": "F0 00 40 08 02 10 09 12 00 04 06 00 2E 12 00 00 F7"
+        }
+      },
+      {
+        "step": 19,
+        "name": "READ whose payload_length (5) does not match the actual payload (6 bytes)",
+        "section": "5.14.1",
+        "request": {
+          "command": "READ",
+          "malformed": true,
+          "fields": {
+            "transaction_id": 19,
+            "payload_length": 5,
+            "actual_payload_bytes": 6
+          },
+          "bytes": "F0 00 40 08 02 10 05 13 00 04 06 00 00 F7"
+        },
+        "response": {
+          "command": "ERROR",
+          "fields": {
+            "transaction_id": 19,
+            "request_command": "READ",
+            "function_id": 16383,
+            "port": 127,
+            "error": "BAD_REQUEST"
+          },
+          "bytes": "F0 00 40 08 02 0A 07 13 00 10 7F 7F 7F 01 F7"
         }
       }
     ]

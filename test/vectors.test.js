@@ -50,8 +50,13 @@ test('テストベクタ：規格書の例を読み取り、同じバイト列�
     ...vectors.spec_examples,
     ...vectors.session.exchanges.flatMap((x) => [{ name: `step ${x.step} request`, ...x.request }, { name: `step ${x.step} response`, ...x.response }]),
   ];
-  for (const { name, bytes, fields } of messages) {
+  for (const { name, bytes, fields, malformed } of messages) {
     const frames = parse(bytes);
+    if (malformed) {
+      // 長さが不正なメッセージ（規格書 5.14.1）。正しいメッセージとしては取り出せない
+      assert.equal(frames.length, 0, name);
+      continue;
+    }
     assert.equal(frames.length, 1, name);
     assert.equal(hex(buildFrame(frames[0].command, [...frames[0].payload])), bytes, name);
     assert.equal(decodeInt('U14', frames[0].payload, 0), fields.transaction_id, name);
