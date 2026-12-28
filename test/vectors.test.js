@@ -24,7 +24,7 @@ function parse(bytes) {
 
 test('テストベクタは、このライブラリが実装している版のもの', () => {
   assert.equal(vectors.spec, 'S-LiNK 2.0');
-  assert.equal(vectors.document_version, '0.5');
+  assert.equal(vectors.document_version, '0.6');
   assert.equal(vectors.version_minor, 2);
   assert.equal(vectors.function_table_revision, 1);
 });
