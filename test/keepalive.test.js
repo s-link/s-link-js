@@ -142,3 +142,45 @@ test('自分で閉じた機器は、探し直さない', async () => {
   assert.equal(discoveries.length, 0);
   assert.deepEqual(slink.devices, []);
 });
+
+// ---- 規格書 8 章、9 章の 30: PENDING で待つ間も、1 秒以内に次を送る ----------
+
+const SLOW = [
+  { function: 'SERVO', port: 4, exponent: -1 },
+  { function: 'BUTTON', port: 0, value: false },
+  ...[10, 11, 12, 13, 14].map((port) => ({ function: 'TEMP', port, value: 20, delayMs: 5000 })),
+];
+
+for (const supportsStatus of [true, false]) {
+  const kind = supportsStatus ? 'CHANNEL_STATUS 対応' : 'CHANNEL_STATUS 未対応';
+  test(`規格書 9 章の 30: 応答待ちが上限（4）に達していても、維持のリクエストは 1 秒以内に送られる（${kind}）`, async () => {
+    const { device, simDevice, clock } = await connect({ channels: SLOW, supportsStatus });
+    await device.channel('SERVO').write(90);
+    const since = clock.now();
+    // PENDING で 5 秒待つ READ を、同時に応答を待つ数の上限まで送る
+    const reads = [10, 11, 12, 13].map((port) => device.channel('TEMP', port).read());
+    for (const read of reads) read.catch(() => {});
+    await clock.advance(4900);
+    assert.ok(maxGap(simDevice, since) <= 1000, `gap ${maxGap(simDevice, since)}`);
+    assert.equal(simDevice.portState(4), 'output');
+    await clock.advance(200);
+    // 途絶とみなされず、READ は取り消されない
+    assert.deepEqual(await Promise.all(reads), [20, 20, 20, 20]);
+    assert.deepEqual(device.heldPorts, [4]);
+  });
+}
+
+test('規格書 9 章の 30: 前の維持用リクエストが PENDING で待っている間も、1 秒以内に次を送る', async () => {
+  // CHANNEL_STATUS に未対応の機器では、通知登録中のチャンネルの READ で維持する
+  const { device, simDevice, clock } = await connect({ channels: SLOW, supportsStatus: false });
+  const lost = record(device, 'outputslost');
+  await device.channel('BUTTON').subscribe(() => {});
+  simDevice.setDelay('BUTTON', 0, 3000);
+  const since = clock.now();
+  await clock.advance(10000);
+  assert.ok(maxGap(simDevice, since) <= 1000, `gap ${maxGap(simDevice, since)}`);
+  assert.equal(simDevice.subscriptionCount, 1);
+  assert.deepEqual(lost, []);
+  // 維持用の READ（再起動の検出）も続いている
+  assert.ok(simDevice.requests('READ').length >= 3);
+});
