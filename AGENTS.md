@@ -5,7 +5,7 @@
 s-link.js は、S-LiNK 2.0 の機器をブラウザーから Web MIDI で読み書きするためのライブラリです。機種に依存せず、機器が宣言した「チャンネル」（機能と割り当て先の組）を読み書きします。
 
 - 使い方は `README.md`、設計の考え方と内部の構成は `DESIGN.md` にあります。**作業の前に両方を読みます。API や動作を変えたら、両方を直します。**
-- 実装している仕様: S-LiNK 2.0 規格書・機能表 版 0.5（`version_minor` 2、`function_table_revision` 1）。公開元は https://github.com/s-link/s-link-spec
+- 実装している仕様: S-LiNK 2.0 規格書・機能表 版 0.6（`version_minor` 2、`function_table_revision` 1）。公開元は https://github.com/s-link/s-link-spec
 - 文書、コメント、コミットメッセージは日本語で書きます。
 
 ## コマンド
