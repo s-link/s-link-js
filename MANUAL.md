@@ -6,7 +6,7 @@ s-link.js を使って、S-LiNK 2.0 の機器を読み書きする Web ページ
 | 項目 | 内容 |
 |---|---|
 | 対象の版 | s-link.js 0.1.0 |
-| 対象の仕様 | S-LiNK 2.0 規格書・機能表 版 0.5（https://github.com/s-link/s-link-spec ） |
+| 対象の仕様 | S-LiNK 2.0 規格書・機能表 版 0.6（https://github.com/s-link/s-link-spec ） |
 
 ## 目次
 
@@ -564,7 +564,7 @@ slink.addEventListener('discovery', (e) => {
 
 ## 付録 A: 機能の一覧
 
-S-LiNK 2.0 機能表（版 0.5）の 63 件です。機器が持っているのは、このうちの一部です。
+S-LiNK 2.0 機能表（版 0.6）の 63 件です。機器が持っているのは、このうちの一部です。
 
 - 「値」が 1 つのものは、`read()` が数値（オン・オフは `true` / `false`）を返し、`write()` に数値を渡します
 - 「値」が複数のものは、その名前をキーにしたオブジェクトで読み書きします
