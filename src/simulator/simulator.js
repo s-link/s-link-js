@@ -15,12 +15,52 @@ import { ERROR_NUMBERS } from '../errors.js';
 
 const WATCHDOG_MS = 2000;
 const RESPONSE_LIMIT_MS = 100;
+/** `PENDING` の `wait`（U14）で表せる最大値（ms）。 */
+const PENDING_WAIT_MAX_MS = 16383;
+/** 処理が終わる見込みの時刻に足して `wait` に入れる余裕（ms）。 */
+const PENDING_SLACK_MS = 20;
+/** `wait` の期限のどれだけ前に `PENDING` を送りなおすか（ms）。 */
+const PENDING_RESEND_BEFORE_MS = 100;
 const U42_SPACE = 2 ** 42;
 const U28_SPACE = 2 ** 28;
 /** @type {number[]} */
 const DEVICE_ONLY = [CMD.ACK, CMD.ERROR, CMD.PENDING, CMD.INPUT_EVENT];
 /** @type {Record<number, string>} */
 const COMMAND_NAMES = Object.fromEntries(Object.entries(CMD).map(([name, n]) => [n, name]));
+
+/**
+ * 機能表の説明欄が定める、指数を適用する欄の最大値（物理量）。`flags` bit2 の判定に使う（規格書 5.8）。
+ * `VOLT_OUT` と `STEPPER` は、説明欄に最大値がないので載せない。
+ * @type {Record<string, number>}
+ */
+const MAXIMUM_BY_FUNCTION = {
+  LEVEL: 100, MOTOR: 100, PUMP: 100, FAN: 100, VIBRATOR: 100, ELECTROMAG: 100, HEATER: 100, SERVO: 180,
+};
+/** `RGB` の各成分の最大値（機能表 0x100B）。 */
+const RGB_MAXIMUM = 127;
+/**
+ * 測定が一度も完了していない間、`READ` に `ERROR(MEASURE_FAILED)` を返す機能（機能表の説明欄）。
+ * シミュレーターでは、値を一度も与えていない間をこれに当てる。
+ */
+const NO_VALUE_UNTIL_MEASURED = ['GATE_TIME', 'GEO_POSITION'];
+
+/**
+ * 機能表（正式番号）の機能か。非公式番号の機能は、同じ識別子でも別のもの。
+ * @param {FunctionDef} def
+ */
+function isOfficial(def) {
+  return findOfficialByName(def.name) === def;
+}
+
+/**
+ * `flags` bit2 を宣言できる出力機能か（0 のほかに受け付ける最大値が、機能表から決まるか）。
+ * @param {FunctionDef} def
+ */
+function hasOnOffMaximum(def) {
+  if (def.access !== 'write') return true; // 入力チャンネルは値を受け付けないので、判定の対象にしない
+  if (def.kind === 'boolean') return true; // 0 / 1 だけ
+  return isOfficial(def) && (def.name in MAXIMUM_BY_FUNCTION || def.name === 'RGB');
+}
 
 /**
  * @typedef {object} SimChannelConfig
@@ -30,11 +70,14 @@ const COMMAND_NAMES = Object.fromEntries(Object.entries(CMD).map(([name, n]) => 
  * @property {number} [bits]
  * @property {number} [referenceMv]
  * @property {'builtin'|'external'|'unknown'} [placement]
- * @property {boolean} [onOffOnly]
+ * @property {boolean} [onOffOnly] `flags` bit2。0 と、機能表の説明欄が定める最大値だけを受け付ける。
+ *   最大値の決まらない出力機能（`VOLT_OUT`、`STEPPER`、非公式番号の quantity）に指定すると例外
  * @property {boolean} [nonNegativeOnly]
- * @property {any} [value] 入力チャンネルの最初の値
+ * @property {any} [value] 入力チャンネルの最初の値。省くと 0。ただし `GATE_TIME` と `GEO_POSITION` は、
+ *   省くと「まだ測定が完了していない」状態で始まり、`setValue` で値を与えるまで `READ` に `MEASURE_FAILED` を返す
  * @property {'unknown'|'available'|'absent'|'disabled'} [status]
  * @property {number} [delayMs] 読み書きにかかる時間。100 を超えると PENDING を返す
+ *   （`wait` の上限 16,383 ms より長い処理では、期限の前に PENDING を送りなおす）
  * @property {number} [ledCount] `RGB` の LED の個数
  * @property {Record<string, number>} [electrical] `CHANNEL_ELECTRICAL` で返す項目
  */
@@ -60,6 +103,20 @@ const COMMAND_NAMES = Object.fromEntries(Object.entries(CMD).map(([name, n]) => 
  * @property {boolean} [realtimeNoise] 応答の途中に System Real Time（F8）を混ぜる
  * @property {Array<Parameters<typeof import('../functions/models.js').defineModel>[1]['functions'][number]>} [functions]
  *   非公式番号の定義
+ */
+
+/**
+ * @typedef {{tid: number, command: number, functionId: number, port: number}} SimRequest
+ */
+
+/**
+ * 処理中のリクエスト。
+ * @typedef {SimRequest & {
+ *   timer: any,
+ *   finishAt: number,
+ *   waiters: Array<{request: SimRequest, run: () => void}>,
+ * }} SimOp
+ * `finishAt` は処理が終わる時刻。`waiters` は、この処理が終わってから処理するリクエスト（規格書 5.17 の受信順）
  */
 
 class SimInput {
@@ -184,7 +241,7 @@ export class SimDevice {
     this._portStates = new Map();
     /** @type {Map<string, {subId: number, eventNumber: number, channel: any}>} */
     this._subs = new Map();
-    /** @type {Array<{tid: number, command: number, functionId: number, port: number, timer: any}>} */
+    /** @type {SimOp[]} 処理中のリクエスト（最終レスポンスをまだ返していないもの） */
     this._ops = [];
     /** @type {any} */
     this._watchdog = null;
@@ -213,6 +270,10 @@ export class SimDevice {
         ? this._findDef(c.function)
         : findOfficialByName(c.function) ?? [...this._custom.values()].find((f) => f.name === c.function) ?? null;
     if (!def) throw new Error(`simulator: unknown function ${c.function}`);
+    if (c.onOffOnly && !hasOnOffMaximum(def)) {
+      // 最大値が決まらないと、bit2 を宣言しても「0 と最大値だけ」を判定できない
+      throw new Error(`simulator: onOffOnly (flags bit2) needs a maximum defined by the function table: ${def.name}`);
+    }
     const exponent = c.exponent ?? (def.kind === 'quantity' ? -2 : 0);
     const channel = {
       def,
@@ -235,7 +296,9 @@ export class SimDevice {
       /** @type {Array<Record<string, number>>} 書き込まれた値の履歴（出力チャンネル） */
       writes: [],
     };
-    if (def.access === 'read') {
+    // 値を与えていない GATE_TIME / GEO_POSITION は、まだ測定が完了していないものとして raw を null のままにする
+    const unmeasured = c.value === undefined && isOfficial(def) && NO_VALUE_UNTIL_MEASURED.includes(def.name);
+    if (def.access === 'read' && !unmeasured) {
       const initial = c.value ?? (def.fields.length === 1 ? 0 : Object.fromEntries(def.fields.map((f) => [f.name, 0])));
       channel.raw = decodeRaw(def, encodeValue(def, exponent, initial));
     }
@@ -343,6 +406,9 @@ export class SimDevice {
     this._channels.splice(this._channels.indexOf(c), 1);
     this._revision = (this._revision + 1) % 16384;
     this._subs.delete(`${c.functionId}:${port}`);
+    // 外したチャンネル自身で処理中の要求は、同じ port にほかのチャンネルが残っていても取り消す（規格書 7.1）。
+    // 残ったチャンネルの処理と、port の入力・出力の状態は変えない
+    this._cancelOps(port, (op) => op.functionId === c.functionId);
     if (!this._channels.some((x) => x.port === port)) {
       this._cancelOps(port, () => true);
       this._portStates.delete(port);
@@ -434,28 +500,56 @@ export class SimDevice {
       if (state === 'output') this._portStates.set(port, 'released');
     }
     this._subs.clear();
-    for (const op of this._ops.splice(0)) {
-      this._clock.clearTimeout(op.timer);
-      this._error(op.tid, op.command, 'CANCELLED', op.functionId, op.port);
-    }
+    for (const op of [...this._ops]) this._cancel(op);
   }
 
   /**
    * 割り当て先で処理中のリクエストを取り消す。
    * @param {number} port
-   * @param {(op: {command: number}) => boolean} which
+   * @param {(op: {command: number, functionId: number}) => boolean} which
    */
   _cancelOps(port, which) {
-    for (const op of this._ops.filter((o) => o.port === port && which(o))) {
-      this._ops.splice(this._ops.indexOf(op), 1);
-      this._clock.clearTimeout(op.timer);
-      this._error(op.tid, op.command, 'CANCELLED', op.functionId, op.port);
-    }
+    for (const op of this._ops.filter((o) => o.port === port && which(o))) this._cancel(op);
+  }
+
+  /** @param {SimOp} op */
+  _cancel(op) {
+    this._finishOp(op, () => this._error(op.tid, op.command, 'CANCELLED', op.functionId, op.port));
+  }
+
+  /**
+   * 処理中のリクエストを終わらせて最終レスポンスを返し、その終わりを待っていたリクエストを受信順に処理する。
+   * @param {SimOp} op
+   * @param {() => void} respond
+   */
+  _finishOp(op, respond) {
+    const i = this._ops.indexOf(op);
+    if (i >= 0) this._ops.splice(i, 1);
+    this._clock.clearTimeout(op.timer);
+    respond();
+    for (const waiter of op.waiters) waiter.run();
+  }
+
+  /** @param {SimRequest} request @param {number} wait */
+  _pending(request, wait) {
+    this._send(CMD.PENDING, [
+      ...encodeInt('U14', request.tid),
+      request.command,
+      ...encodeInt('U14', request.functionId),
+      request.port,
+      ...encodeInt('U14', wait),
+    ]);
+  }
+
+  /** いま PENDING を送るときの `wait`。処理が終わる時刻までの時間に余裕を足し、U14 の上限で切る。 @param {SimOp} op */
+  _pendingWait(op) {
+    return Math.min(PENDING_WAIT_MAX_MS, op.finishAt - this._clock.now() + PENDING_SLACK_MS);
   }
 
   /**
    * 時間のかかる処理を始める。100 ms を超えるなら PENDING を返す。
-   * @param {{tid: number, command: number, functionId: number, port: number}} request
+   * `wait` で表せる時間（16,383 ms）より長い処理では、期限の前に PENDING を送りなおす（規格書 5.15）。
+   * @param {SimRequest} request
    * @param {number} delayMs
    * @param {() => void} complete
    */
@@ -464,23 +558,34 @@ export class SimDevice {
       complete();
       return;
     }
-    if (delayMs > RESPONSE_LIMIT_MS) {
-      this._send(CMD.PENDING, [
-        ...encodeInt('U14', request.tid),
-        request.command,
-        ...encodeInt('U14', request.functionId),
-        request.port,
-        ...encodeInt('U14', Math.min(16383, delayMs + 20)),
-      ]);
-    }
-    const op = {
-      ...request,
-      timer: this._clock.setTimeout(() => {
-        this._ops.splice(this._ops.indexOf(op), 1);
-        complete();
-      }, delayMs),
+    /** @type {SimOp} */
+    const op = { ...request, timer: null, finishAt: this._clock.now() + delayMs, waiters: [] };
+    const finish = () => this._finishOp(op, complete);
+    const pend = () => {
+      const remaining = op.finishAt - this._clock.now();
+      const wait = this._pendingWait(op);
+      this._pending(op, wait);
+      for (const waiter of op.waiters) this._pending(waiter.request, wait);
+      op.timer =
+        remaining + PENDING_SLACK_MS <= PENDING_WAIT_MAX_MS
+          ? this._clock.setTimeout(finish, remaining)
+          : this._clock.setTimeout(pend, PENDING_WAIT_MAX_MS - PENDING_RESEND_BEFORE_MS);
     };
+    if (delayMs > RESPONSE_LIMIT_MS) pend();
+    else op.timer = this._clock.setTimeout(finish, delayMs);
     this._ops.push(op);
+  }
+
+  /**
+   * 処理中のリクエストが終わってから `run` を呼ぶ。100 ms を超えて待つなら PENDING を返す。
+   * 待つ間の PENDING の送りなおしは、待たせている側の処理（`_run`）がまとめて行う。
+   * @param {SimOp} op
+   * @param {SimRequest} request
+   * @param {() => void} run
+   */
+  _runAfter(op, request, run) {
+    op.waiters.push({ request, run });
+    if (op.finishAt - this._clock.now() > RESPONSE_LIMIT_MS) this._pending(request, this._pendingWait(op));
   }
 
   /** 長さが不正なメッセージ（規格書 5.14.1）。 @param {number} command @param {Uint8Array} payload */
@@ -565,8 +670,18 @@ export class SimDevice {
     if (command === CMD.INPUT_UNSUBSCRIBE) {
       const key = `${fid}:${port}`;
       const subId = decodeInt('U42', p, 5);
-      if (this._subs.get(key)?.subId === subId) this._subs.delete(key);
-      return reply(Array.from(p.subarray(2, 11)));
+      const unsubscribe = () => {
+        if (this._subs.get(key)?.subId === subId) this._subs.delete(key);
+        reply(Array.from(p.subarray(2, 11)));
+      };
+      // 同じチャンネルへの登録と解除は、受信順に処理する（規格書 5.17）。
+      // 先に届いた INPUT_SUBSCRIBE がまだ処理中なら、それが終わる（成立する、または取り消される）まで待つ
+      const subscribing = this._ops.filter(
+        (op) => op.command === CMD.INPUT_SUBSCRIBE && op.functionId === fid && op.port === port,
+      ).at(-1);
+      if (subscribing) this._runAfter(subscribing, { tid, command, functionId: fid, port }, unsubscribe);
+      else unsubscribe();
+      return;
     }
     if (!this._channels.some((c) => c.functionId === fid)) {
       return this._error(tid, command, 'UNSUPPORTED_FUNCTION_ID', fid, port);
@@ -595,8 +710,10 @@ export class SimDevice {
     // 100 ms を超える処理では、PENDING を返した時点で状態を切り替える
     if (channel.delayMs > RESPONSE_LIMIT_MS) this._portStates.set(port, 'input');
     this._run(request, channel.delayMs, () => {
+      // 測定が一度も完了していない（機能表 0x020C GATE_TIME、0x040C GEO_POSITION）。判定順は最後（規格書 5.14.2 の 12）
+      if (!channel.raw) return fail('MEASURE_FAILED');
       this._portStates.set(port, 'input');
-      const raw = /** @type {Record<string, number>} */ (channel.raw);
+      const raw = channel.raw;
       const value = channel.def.fields.flatMap((f) => encodeInt(f.type, raw[f.name]));
       if (command === CMD.READ) {
         reply([...encodeInt('U14', fid), port, ...value]);
@@ -699,17 +816,23 @@ export class SimDevice {
   _valueAccepted(channel, raw) {
     /** @type {FunctionDef} */
     const def = channel.def;
+    // flags bit2: 0 と、機能表の説明欄が定める最大値だけを受け付ける（規格書 5.8）。
+    // 最大値の決まらない機能には bit2 を宣言させない（_makeChannel）ので、ここには来ない
+    const onOffOnly = channel.onOffOnly && isOfficial(def);
     for (const f of def.fields) {
       const v = raw[f.name];
       if (def.kind === 'boolean' && v !== 0 && v !== 1) return false;
       if (channel.nonNegativeOnly && INT_TYPES[f.type].signed && v < 0) return false;
+      if (onOffOnly && def.name === 'RGB' && f.name !== 'index' && v !== 0 && v !== RGB_MAXIMUM) return false;
       if (!f.scaled) continue;
       const physical = applyExponent(v, channel.exponent);
       if (def.unit === 'percent') {
         if (physical > 100 || physical < (INT_TYPES[f.type].signed ? -100 : 0)) return false;
-        if (channel.onOffOnly && physical !== 0 && physical !== 100) return false;
       }
       if (def.name === 'SERVO' && (physical < 0 || physical > 180)) return false;
+      if (onOffOnly && def.name in MAXIMUM_BY_FUNCTION && physical !== 0 && physical !== MAXIMUM_BY_FUNCTION[def.name]) {
+        return false;
+      }
     }
     if (def.name === 'RGB' && raw.index >= channel.ledCount) return false;
     return true;

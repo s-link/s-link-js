@@ -432,27 +432,41 @@ export class Device extends EventTarget {
   /**
    * 維持のためのリクエストを 1 つ送る。
    * 再起動を検出できるものを優先する（`KEEPALIVE` は再起動後も正常に応答するため）。
+   *
+   * 呼ばれたら、必ず何か 1 つ送る（規格書 8 章、9 章の 30。`PENDING` で待つ間も同じ）。
+   * - 維持のためのリクエストは `urgent` で送り、応答待ちの数の上限（`maxInFlight`）で止められないようにする
+   * - 前の維持用リクエストの応答をまだ待っている間（`PENDING` で待たされている、など）は、`KEEPALIVE` を送る
    */
   async _probe() {
-    if (this._probing) return;
-    this._probing = true;
+    const urgent = { urgent: true };
     try {
-      if (this._statusSupported) {
-        this._lastStatusAt = this._clock.now();
-        const m = await this._request(CMD.CHANNEL_STATUS);
-        await this._applyStatus(m);
-      } else {
-        const subscribed = [...this._shared].find((s) => s.mode === 'event');
-        if (subscribed) await subscribed.channel.read();
-        else await this._request(CMD.KEEPALIVE);
+      if (this._probing) {
+        await this._request(CMD.KEEPALIVE, [], urgent);
+        return;
+      }
+      this._probing = true;
+      try {
+        if (this._statusSupported) {
+          this._lastStatusAt = this._clock.now();
+          const m = await this._request(CMD.CHANNEL_STATUS, [], urgent);
+          await this._applyStatus(m);
+        } else {
+          const subscribed = [...this._shared].find((s) => s.mode === 'event');
+          if (subscribed) {
+            const { functionId, port } = subscribed.channel;
+            await this._request(CMD.READ, [...encodeInt('U14', functionId), port], { functionId, port, ...urgent });
+          } else {
+            await this._request(CMD.KEEPALIVE, [], urgent);
+          }
+        }
+      } finally {
+        this._probing = false;
       }
     } catch (e) {
       if (e instanceof SLinkTimeoutError && this._conn.consecutiveTimeouts >= TIMEOUTS_BEFORE_DISCONNECT) {
         this._disconnect('timeout');
       }
       // ほかの失敗は次の回に任せる（DEVICE_RESET は _request が復帰を始めている）
-    } finally {
-      this._probing = false;
     }
   }
 

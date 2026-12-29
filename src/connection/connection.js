@@ -20,6 +20,7 @@ const DEVICE_RESPONSE_MS = 100;
  * @property {number} [functionId] リクエストに入れた機能番号（応答の照合に使う）
  * @property {number} [port] リクエストに入れた割り当て先
  * @property {() => void} [onPending] デバイスが PENDING を返した（リクエストを受け付けた）
+ * @property {boolean} [urgent] 維持のためのリクエスト。送信待ちの先頭に入れ、応答待ちが上限に達していても送る
  */
 
 /**
@@ -39,7 +40,7 @@ export class Connection {
    * @param {import('../transport/types.js').OutputPort} init.output
    * @param {import('./clock.js').Clock} init.clock
    * @param {number} [init.responseMarginMs] 応答期限に足す余裕（転送とホスト側の処理の時間）
-   * @param {number} [init.maxInFlight] 同時に応答を待つリクエストの上限
+   * @param {number} [init.maxInFlight] 同時に応答を待つリクエストの上限（`urgent` のリクエストは数えない）
    * @param {(m: import('../codec/messages.js').Message) => void} [init.onEvent] INPUT_EVENT
    * @param {(e: Error) => void} [init.onSendError] 送信に失敗した
    */
@@ -96,13 +97,20 @@ export class Connection {
         reject(new SLinkDisconnectedError('closed'));
         return;
       }
-      this._queue.push({ command, body, meta, resolve, reject });
+      // 維持のためのリクエストは、前回の送信から 1 秒以内に送らなければならない（規格書 8 章、9 章の 30）。
+      // 応答待ちが PENDING で長く埋まっていても送れるよう、列に並ばせず、上限にも数えない
+      if (meta.urgent) this._queue.unshift({ command, body, meta, resolve, reject });
+      else this._queue.push({ command, body, meta, resolve, reject });
       this._pump();
     });
   }
 
   _pump() {
-    while (!this._closed && this._pending.size < this._maxInFlight && this._queue.length > 0) {
+    while (
+      !this._closed &&
+      this._queue.length > 0 &&
+      (this._pending.size < this._maxInFlight || this._queue[0].meta.urgent)
+    ) {
       const item = /** @type {NonNullable<ReturnType<typeof this._queue.shift>>} */ (this._queue.shift());
       const tid = this._ids.allocate();
       /** @type {Pending} */
