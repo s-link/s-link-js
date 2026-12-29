@@ -20,7 +20,7 @@ s-link.js は、S-LiNK 2.0 の機器をブラウザーから読み書きする�
 
 **扱わないもの**
 
-- 旧方式（Firmata、S-LINK v1.0 / v1.1）。akadako.js が自分の中で持つ
+- 旧方式（Firmata、S-LiNK 1.0 / 1.1）。akadako.js が自分の中で持つ
 - 機種ごとの端子名の対応表や互換 API。機種別ライブラリの役割
 - 画面部品
 
