@@ -1,0 +1,36 @@
+# 型の検査・試験・ビルドと、テストベクタの複製が規格のものと同じかの確認。
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+
+  vectors:
+    # test/spec/test-vectors.json は s-link-spec の複製。規格の側が進んだら、ここが落ちて知らせる。
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: s-link-spec を取得
+        uses: actions/checkout@v4
+        with:
+          repository: s-link/s-link-spec
+          path: s-link-spec
+      - name: テストベクタが規格のものと同じか
+        run: cmp s-link-spec/S-LiNK2.0/test-vectors.json test/spec/test-vectors.json
